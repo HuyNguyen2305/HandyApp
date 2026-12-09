@@ -2,10 +2,10 @@
 
 Read this first in every session. It says which step we are on, what to do next and what comes after. The full detail of each step (files, interfaces, test cases) is in `docs/superpowers/plans/2026-12-09-hand-remote-app-plan.md` under "Task N". For rules see [[CLAUDE]], and for business logic see [[memory]].
 
-## ▶ Current step: Step 3, app layout, keyboard, true full screen
+## ▶ Current step: Step 4, viewer contract, registry, PDF, image, video file, unsupported
 
-- Step 2 is done and merged on this branch. See the Step 3 entry below and the plan's "Task 3".
-- Step 3 needs Step 4's `ViewerHandle`; see the Learnings note about building the contract alongside it.
+- Step 3 is built on branch `step-3-layout` (not merged). Layout, keyboard and full screen use `stubHandle()` in `src/viewers/stub.ts` (fixed 3 pages). Replace it with `viewerFor(kind).mount()` in `App.tsx` and delete the stub.
+- `src/viewers/contract.ts` already has `Position`, `SnapTarget`, `ViewerHandle`; Step 4 adds `Viewer`, `registry.ts` and the viewers.
 
 ## How to work a step
 
@@ -26,7 +26,7 @@ Read this first in every session. It says which step we are on, what to do next 
   - Files: `src/session/{kinds,session-store,video-link}.ts`.
   - Done-test: the unit tests in `tests/unit/session/` pass. That covers kinds by extension, add-in-order and select-last, re-adding selects the existing entry, removing selects next/prev/none, and folder entries are skipped.
   - Verified 2026-12-09: lint clean, 10/10 unit tests, e2e smoke 1/1.
-- [ ] **Step 3: App layout, keyboard, true full screen.**
+- [x] **Step 3: App layout, keyboard, true full screen.**
   - Files: `src/ui/{Sidebar,Footer,ViewerHost}.tsx`, `ui/useKeyboard.ts`, `ui/fullscreen.ts`.
   - Done-test: `tests/e2e/layout.spec.ts`. After opening `sample.pdf`, the footer shows `1 / 3`, and ArrowRight changes it to `2 / 3`. The sidebar collapses to 68 px. `F` puts the viewer element in `document.fullscreenElement` and hides the sidebar and footer. Leaving full screen any way (Esc or `document.exitFullscreen()`) restores the layout.
 - [ ] **Step 4: Viewer contract, registry; PDF, image, video and unsupported viewers.**
@@ -77,6 +77,7 @@ Read this first in every session. It says which step we are on, what to do next 
 
 ## Log
 
+- **2026-12-09 (Step 3):** layout, keyboard, full screen on `step-3-layout`; lint, 10 unit and 2 e2e tests pass. Added `tests/fixtures/sample.pdf` (3 pages).
 - **2026-12-09 (later):** Step 2 reviewed and merged with `chore/vault-and-gitignore`; lint, 10 unit tests and e2e smoke pass. Now on Step 3.
 - **2026-12-09:**
   - Wrote the plan.
