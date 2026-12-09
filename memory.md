@@ -72,6 +72,23 @@ Key types:
 - Import rejects invalid JSON and files whose `version` is missing or newer than the app's, and leaves the stored profile unchanged (`ProfileImportError`).
 - The camera list is read only after the user opens the settings panel.
 
+## UI constants
+
+- **Start screen:** only the drop area, "Open a file", "Paste a video link" and settings.
+- **With a file open:** a left sidebar (open by default, collapses to a 68 px strip), the file in the centre and a 64 px footer.
+- **Colours:** background `#0E1014`; highlight `#5B9BFF` for the left hand and `#F59E42` for the right hand.
+- **Fonts:** Inter for the UI, JetBrains Mono for code.
+
+## How to run
+
+- `npm install`
+- `npm run dev` starts the dev server at http://localhost:5173.
+- `npm test` runs the Vitest unit tests. Use `-- --passWithNoTests` while there are none.
+- `npm run e2e` (or `npx playwright test`) builds the app, serves it on :4173 and runs Playwright. Run `npx playwright install chromium` once first.
+- `npm run lint` type-checks with `tsc`.
+- `npm run build` writes `dist/`, which Cloudflare Pages deploys.
+- CI is `.github/workflows/ci.yml`: lint, unit and e2e on every push and PR.
+
 ## Decisions and why
 
 - **The web app comes first, without gestures.** All functions must work well with mouse and keyboard before hand gestures are added in Phase 2.
