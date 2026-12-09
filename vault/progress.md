@@ -2,12 +2,10 @@
 
 Read this first in every session. It says which step we are on, what to do next and what comes after. The full detail of each step (files, interfaces, test cases) is in `docs/superpowers/plans/2026-12-09-hand-remote-app-plan.md` under "Task N". For rules see [[CLAUDE]], and for business logic see [[memory]].
 
-## ▶ Current step: Step 2, kind detection and session store
+## ▶ Current step: Step 3, app layout, keyboard, true full screen
 
-- A finished version exists on branch **`step-2-session-store`** (commit `7bd8511`). It has 10 Vitest tests in `tests/unit/session/` (3 for kinds, 7 for the store).
-- It is **not merged into `phase-1`**.
-- Next action: review it with `ponytail-review`, merge it into `phase-1`, and run `npm run lint`, `npm test` and `npx playwright test`. If it doesn't hold up, redo the step from the plan instead.
-- Then tick Step 2 below and move this heading to Step 3.
+- Step 2 is done and merged on this branch. See the Step 3 entry below and the plan's "Task 3".
+- Step 3 needs Step 4's `ViewerHandle`; see the Learnings note about building the contract alongside it.
 
 ## How to work a step
 
@@ -24,10 +22,10 @@ Read this first in every session. It says which step we are on, what to do next 
 - [x] **Step 1: Skeleton, tokens, start screen, CI.**
   - Files: `src/main.tsx`, `App.tsx`, `styles/tokens.css`, `ui/StartScreen.tsx`, `.github/workflows/ci.yml`.
   - Done-test: `tests/e2e/smoke.spec.ts` passes. It's on `phase-1` at `7e1a9e5`.
-- [ ] **Step 2: Kind detection and session store.**
+- [x] **Step 2: Kind detection and session store.**
   - Files: `src/session/{kinds,session-store,video-link}.ts`.
   - Done-test: the unit tests in `tests/unit/session/` pass. That covers kinds by extension, add-in-order and select-last, re-adding selects the existing entry, removing selects next/prev/none, and folder entries are skipped.
-  - Built on `step-2-session-store`, not merged yet.
+  - Verified 2026-12-09: lint clean, 10/10 unit tests, e2e smoke 1/1.
 - [ ] **Step 3: App layout, keyboard, true full screen.**
   - Files: `src/ui/{Sidebar,Footer,ViewerHost}.tsx`, `ui/useKeyboard.ts`, `ui/fullscreen.ts`.
   - Done-test: `tests/e2e/layout.spec.ts`. After opening `sample.pdf`, the footer shows `1 / 3`, and ArrowRight changes it to `2 / 3`. The sidebar collapses to 68 px. `F` puts the viewer element in `document.fullscreenElement` and hides the sidebar and footer. Leaving full screen any way (Esc or `document.exitFullscreen()`) restores the layout.
@@ -79,6 +77,7 @@ Read this first in every session. It says which step we are on, what to do next 
 
 ## Log
 
+- **2026-12-09 (later):** Step 2 reviewed and merged with `chore/vault-and-gitignore`; lint, 10 unit tests and e2e smoke pass. Now on Step 3.
 - **2026-12-09:**
   - Wrote the plan.
   - Step 1 is on `phase-1`. Step 2 is built on `step-2-session-store` and not merged.
