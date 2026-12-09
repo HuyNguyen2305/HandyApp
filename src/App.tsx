@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { StartScreen } from './ui/StartScreen';
 import { Sidebar } from './ui/Sidebar';
 import { Footer } from './ui/Footer';
@@ -6,7 +6,7 @@ import { ViewerHost } from './ui/ViewerHost';
 import { useKeyboard } from './ui/useKeyboard';
 import { enterFullscreen, exitFullscreen, onFullscreenChange } from './ui/fullscreen';
 import { createSessionStore } from './session/session-store';
-import { stubHandle } from './viewers/stub';
+import type { ViewerHandle } from './viewers/contract';
 
 const store = createSessionStore();
 const subscribe = store.subscribe;
@@ -20,7 +20,7 @@ export function App() {
   const [, tick] = useState(0);
   const host = useRef<HTMLDivElement>(null);
 
-  const handle = useMemo(() => (selected ? stubHandle() : null), [selected]);
+  const [handle, setHandle] = useState<ViewerHandle | null>(null);
   useEffect(() => handle?.onChange(() => tick((n) => n + 1)), [handle]);
   useEffect(() => onFullscreenChange(setFs), []);
 
@@ -47,7 +47,7 @@ export function App() {
             onAddFiles={(f) => store.add(f)}
           />
         )}
-        <ViewerHost ref={host} item={selected} />
+        <ViewerHost ref={host} item={selected} onHandle={setHandle} />
       </div>
       {!fs && <Footer position={handle?.position() ?? null} onPrev={() => handle?.prev()} onNext={() => handle?.next()} onFullscreen={toggleFullscreen} />}
     </div>

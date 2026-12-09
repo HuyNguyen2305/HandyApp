@@ -44,7 +44,7 @@ export function Sidebar({ items, selectedId, collapsed, onToggle, onSelect, onRe
       <button className="btn btn-secondary" aria-label="Open another file" onClick={() => input.current?.click()} style={{ padding: 0 }}>
         {collapsed ? '+' : 'Open another file'}
       </button>
-      <input ref={input} type="file" multiple hidden onChange={(e) => { onAddFiles(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
+      <input ref={input} type="file" multiple hidden data-testid="file-input" onChange={(e) => { onAddFiles(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
     </aside>
   );
 }

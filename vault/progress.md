@@ -2,10 +2,10 @@
 
 Read this first in every session. It says which step we are on, what to do next and what comes after. The full detail of each step (files, interfaces, test cases) is in `docs/superpowers/plans/2026-12-09-hand-remote-app-plan.md` under "Task N". For rules see [[CLAUDE]], and for business logic see [[memory]].
 
-## ▶ Current step: Step 4, viewer contract, registry, PDF, image, video file, unsupported
+## ▶ Current step: Step 5, code, markdown/text and EPUB viewers
 
-- Step 3 is built on branch `step-3-layout` (not merged). Layout, keyboard and full screen use `stubHandle()` in `src/viewers/stub.ts` (fixed 3 pages). Replace it with `viewerFor(kind).mount()` in `App.tsx` and delete the stub.
-- `src/viewers/contract.ts` already has `Position`, `SnapTarget`, `ViewerHandle`; Step 4 adds `Viewer`, `registry.ts` and the viewers.
+- Step 4 is built on branch `step-4-viewers` (on top of `step-3-layout`, not merged). The stub handle is gone: `ViewerHost` mounts `viewerFor(kind)` and falls back to `unsupported` if mounting throws.
+- A new kind is one `src/viewers/<kind>.ts` plus a line in `registry.ts`.
 
 ## How to work a step
 
@@ -29,7 +29,7 @@ Read this first in every session. It says which step we are on, what to do next 
 - [x] **Step 3: App layout, keyboard, true full screen.**
   - Files: `src/ui/{Sidebar,Footer,ViewerHost}.tsx`, `ui/useKeyboard.ts`, `ui/fullscreen.ts`.
   - Done-test: `tests/e2e/layout.spec.ts`. After opening `sample.pdf`, the footer shows `1 / 3`, and ArrowRight changes it to `2 / 3`. The sidebar collapses to 68 px. `F` puts the viewer element in `document.fullscreenElement` and hides the sidebar and footer. Leaving full screen any way (Esc or `document.exitFullscreen()`) restores the layout.
-- [ ] **Step 4: Viewer contract, registry; PDF, image, video and unsupported viewers.**
+- [x] **Step 4: Viewer contract, registry; PDF, image, video and unsupported viewers.**
   - Files: `src/viewers/{contract,registry,pdf,image,video,unsupported}.ts`.
   - Done-test: in e2e, the PDF reports `1 / 3`, clamps at both ends and renders lazily. `fake.pdf` shows the unsupported card. The video label is `0:00 / 0:02`. `destroy()` revokes object URLs.
 - [ ] **Step 5: Code, markdown/text and EPUB viewers.**
@@ -77,6 +77,7 @@ Read this first in every session. It says which step we are on, what to do next 
 
 ## Log
 
+- **2026-12-09 (Step 4):** contract, registry, PDF (single-page render, pdfjs-dist), image, video, unsupported on `step-4-viewers`; lint, 13 unit and 6 e2e tests pass. Fixtures added: sample.png, sample.mp4, fake.pdf. Not covered by tests: object-URL revoke on destroy, zoom. The PDF chunk is over 500 kB; consider lazy `import()` of the pdf viewer.
 - **2026-12-09 (Step 3):** layout, keyboard, full screen on `step-3-layout`; lint, 10 unit and 2 e2e tests pass. Added `tests/fixtures/sample.pdf` (3 pages).
 - **2026-12-09 (later):** Step 2 reviewed and merged with `chore/vault-and-gitignore`; lint, 10 unit tests and e2e smoke pass. Now on Step 3.
 - **2026-12-09:**

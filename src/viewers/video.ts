@@ -1,0 +1,30 @@
+import type { Viewer } from './contract';
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+export const video: Viewer = {
+  kinds: ['video'],
+  async mount(el, item) {
+    const url = URL.createObjectURL(item.source as File);
+    const v = document.createElement('video');
+    v.controls = true;
+    v.style.cssText = 'max-width:100%;max-height:100%';
+    el.replaceChildren(v);
+    await new Promise<void>((ok, fail) => { v.onloadedmetadata = () => ok(); v.onerror = () => fail(new Error('video failed to load')); v.src = url; })
+      .catch((e) => { URL.revokeObjectURL(url); throw e; });
+    const seek = (t: number) => { v.currentTime = Math.max(0, Math.min(v.duration, t)); };
+    return {
+      position: () => ({ index: v.currentTime, count: v.duration, label: `${clock(v.currentTime)} / ${clock(v.duration)}` }),
+      next: () => seek(v.currentTime + 10),
+      prev: () => seek(v.currentTime - 10),
+      goTo: seek,
+      zoom() {},
+      targets: () => [],
+      onChange(fn) {
+        v.addEventListener('timeupdate', fn); v.addEventListener('seeked', fn);
+        return () => { v.removeEventListener('timeupdate', fn); v.removeEventListener('seeked', fn); };
+      },
+      destroy() { v.pause(); v.removeAttribute('src'); URL.revokeObjectURL(url); el.replaceChildren(); },
+    };
+  },
+};

@@ -1,9 +1,31 @@
-import { forwardRef } from 'react';
+import { forwardRef, useEffect, useRef } from 'react';
 import type { SessionItem } from '../session/session-store';
+import type { ViewerHandle } from '../viewers/contract';
+import { viewerFor } from '../viewers/registry';
+import { unsupported } from '../viewers/unsupported';
 
-// The viewer mounts into this element; it is also the element that goes full screen.
-export const ViewerHost = forwardRef<HTMLDivElement, { item: SessionItem }>(({ item }, ref) => (
-  <div ref={ref} data-testid="viewer-host" style={{ flex: 1, minWidth: 0, background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--muted)' }}>
-    {item.name}
-  </div>
-));
+type Props = { item: SessionItem; onHandle: (h: ViewerHandle | null) => void };
+
+// The outer element goes full screen; the viewer mounts into the inner one.
+export const ViewerHost = forwardRef<HTMLDivElement, Props>(({ item, onHandle }, ref) => {
+  const inner = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = inner.current!;
+    let handle: ViewerHandle | null = null;
+    let stale = false;
+    (async () => {
+      let h: ViewerHandle;
+      try { h = await viewerFor(item.kind).mount(el, item); }
+      catch { h = await unsupported.mount(el, item); } // corrupt or mislabelled file: keep the session alive
+      if (stale) { h.destroy(); return; }
+      handle = h;
+      onHandle(h);
+    })();
+    return () => { stale = true; handle?.destroy(); onHandle(null); };
+  }, [item, onHandle]);
+  return (
+    <div ref={ref} data-testid="viewer-host" style={{ flex: 1, minWidth: 0, background: 'var(--bg)' }}>
+      <div ref={inner} style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'auto' }} />
+    </div>
+  );
+});
