@@ -1,0 +1,11 @@
+import type { Kind } from '../session/kinds';
+import type { Viewer } from './contract';
+import { image } from './image';
+import { video } from './video';
+import { unsupported } from './unsupported';
+
+// pdf.js is large, so it loads only when a PDF is opened.
+const pdf: Viewer = { kinds: ['pdf'], mount: async (el, item) => (await import('./pdf')).pdf.mount(el, item) };
+const viewers: Viewer[] = [pdf, image, video];
+
+export const viewerFor = (kind: Kind): Viewer => viewers.find((v) => v.kinds.includes(kind)) ?? unsupported;

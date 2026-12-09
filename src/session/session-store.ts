@@ -6,7 +6,7 @@ export type SessionItem = { id: string; name: string; kind: Kind; source: File |
 export type SessionStore = {
   items(): SessionItem[];
   selected(): SessionItem | null;
-  add(files: File[]): number;
+  add(files: File[]): Promise<number>;
   addLink(link: VideoLink): void;
   select(id: string): void;
   remove(id: string): void;
@@ -33,13 +33,15 @@ export function createSessionStore(): SessionStore {
   return {
     items: () => list,
     selected: () => list.find((i) => i.id === selectedId) ?? null,
-    add(files) {
+    async add(files) {
+      // Read the heads first so the list update below stays one synchronous step (order and dedupe stay safe).
+      const heads = await Promise.all(files.map(async (f) => new Uint8Array(await f.slice(0, 512).arrayBuffer())));
       let skipped = 0;
-      for (const f of files) {
+      for (const [n, f] of files.entries()) {
         if (isFolder(f)) { skipped++; continue; }
         const existing = list.find((i) => i.source instanceof File && sameFile(i.source, f));
         if (existing) { selectedId = existing.id; continue; }
-        const item: SessionItem = { id: nextId(), name: f.name, kind: detectKind(f.name, f.type), source: f };
+        const item: SessionItem = { id: nextId(), name: f.name, kind: detectKind(f.name, f.type, heads[n]), source: f };
         list = [...list, item];
         selectedId = item.id;
       }
