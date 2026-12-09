@@ -1,0 +1,36 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+  --bg: #0e1014;
+  --surface: #14171d;
+  --surface-2: #1a1e25;
+  --selected: #222731;
+  --border: #23272f;
+  --border-strong: #2a2f3a;
+  --dashed: #343a46;
+  --text: #e8eaed;
+  --text-2: #c9ced6;
+  --muted: #9aa4b2;
+  --faint: #8a93a1;
+  --ok: #3dd68c;
+  --hand-left: #5b9bff;
+  --hand-right: #f59e42;
+  --font-ui: Inter, system-ui, sans-serif;
+  --font-code: 'JetBrains Mono', ui-monospace, monospace;
+  --touch: 44px;
+  --radius: 10px;
+  --sidebar-open: 248px;
+  --sidebar-closed: 68px;
+  --footer-h: 64px;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font-family: var(--font-ui); }
+button { font-family: inherit; cursor: pointer; color: inherit; }
+.btn { height: var(--touch); padding: 0 20px; border-radius: var(--radius); font-size: 15px; font-weight: 600; border: 0; }
+.btn-primary { background: var(--text); color: var(--bg); }
+.btn-secondary { background: transparent; border: 1px solid var(--dashed); color: var(--text); font-weight: 500; }
+.icon-btn { width: var(--touch); height: var(--touch); border-radius: var(--radius); border: 0; background: transparent; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; }
+.icon-btn:hover, .btn-secondary:hover { background: var(--surface-2); }
+:focus-visible { outline: 2px solid var(--hand-left); outline-offset: 2px; }
