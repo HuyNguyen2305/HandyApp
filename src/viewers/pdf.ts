@@ -14,12 +14,13 @@ export const pdf: Viewer = {
     canvas.style.cssText = 'max-width:100%;max-height:100%;object-fit:contain';
     el.replaceChildren(canvas);
     const subs = new Set<() => void>();
-    let index = 0, zoom = 1, task: RenderTask | null = null, dead = false;
+    let index = 0, zoom = 1, task: RenderTask | null = null, dead = false, token = 0;
 
     const render = async () => {
       task?.cancel();
+      const mine = ++token;
       const page = await doc.getPage(index + 1);
-      if (dead) return;
+      if (dead || mine !== token) return; // a newer render took over
       const base = page.getViewport({ scale: 1 });
       const fit = Math.min(el.clientWidth / base.width, el.clientHeight / base.height) || 1;
       const vp = page.getViewport({ scale: fit * zoom * devicePixelRatio });
@@ -34,6 +35,8 @@ export const pdf: Viewer = {
       subs.forEach((f) => f());
     };
     await render();
+    const resize = new ResizeObserver(() => void render()); // refit on full screen, sidebar toggle, window resize
+    resize.observe(el);
     return {
       position: () => ({ index, count: doc.numPages, label: `${index + 1} / ${doc.numPages}` }),
       next: () => goTo(index + 1),
@@ -42,7 +45,7 @@ export const pdf: Viewer = {
       zoom(f) { zoom = Math.min(5, Math.max(0.25, zoom * f)); void render(); },
       targets: () => [],
       onChange: (fn) => { subs.add(fn); return () => subs.delete(fn); },
-      destroy() { dead = true; task?.cancel(); void loading.destroy(); subs.clear(); el.replaceChildren(); },
+      destroy() { dead = true; resize.disconnect(); task?.cancel(); void loading.destroy(); subs.clear(); el.replaceChildren(); },
     };
   },
 };

@@ -10,7 +10,11 @@ type Props = { item: SessionItem; onHandle: (h: ViewerHandle | null) => void };
 export const ViewerHost = forwardRef<HTMLDivElement, Props>(({ item, onHandle }, ref) => {
   const inner = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const el = inner.current!;
+    // Each mount gets its own slot, so a late-finishing viewer can only clear its own.
+    const slot = document.createElement('div');
+    slot.style.cssText = 'width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:auto';
+    inner.current!.appendChild(slot);
+    const el = slot;
     let handle: ViewerHandle | null = null;
     let stale = false;
     (async () => {
@@ -21,11 +25,11 @@ export const ViewerHost = forwardRef<HTMLDivElement, Props>(({ item, onHandle },
       handle = h;
       onHandle(h);
     })();
-    return () => { stale = true; handle?.destroy(); onHandle(null); };
+    return () => { stale = true; handle?.destroy(); slot.remove(); onHandle(null); };
   }, [item, onHandle]);
   return (
     <div ref={ref} data-testid="viewer-host" style={{ flex: 1, minWidth: 0, background: 'var(--bg)' }}>
-      <div ref={inner} style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'auto' }} />
+      <div ref={inner} style={{ width: '100%', height: '100%' }} />
     </div>
   );
 });

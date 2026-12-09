@@ -19,21 +19,37 @@ export function App() {
   const [fs, setFs] = useState(false);
   const [, tick] = useState(0);
   const host = useRef<HTMLDivElement>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const openFiles = useCallback(async (files: File[]) => {
+    setNotice(null);
+    const skipped = await store.add(files);
+    if (skipped) setNotice(`Folders can't be opened (${skipped} skipped)`);
+  }, []);
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(t);
+  }, [notice]);
 
   const [handle, setHandle] = useState<ViewerHandle | null>(null);
   useEffect(() => handle?.onChange(() => tick((n) => n + 1)), [handle]);
   useEffect(() => onFullscreenChange(setFs), []);
 
   const toggleFullscreen = useCallback(() => {
-    if (document.fullscreenElement) void exitFullscreen();
-    else if (host.current) void enterFullscreen(host.current);
+    if (document.fullscreenElement) void exitFullscreen().catch(() => {});
+    else if (host.current) void enterFullscreen(host.current).catch(() => {}); // browser may refuse; stay in the normal layout
   }, []);
   useKeyboard(handle, toggleFullscreen);
 
+  const toast = notice && (
+    <div role="status" style={{ position: 'fixed', top: 16, left: '50%', transform: 'translateX(-50%)', background: 'var(--surface-2)', border: '1px solid var(--border-strong)', borderRadius: 'var(--radius)', padding: '12px 16px', fontSize: 14, zIndex: 10 }}>{notice}</div>
+  );
   if (!selected) {
-    return <StartScreen onOpenFiles={(f) => store.add(f)} onPasteLink={() => {}} onOpenSettings={() => {}} />;
+    return <>{toast}<StartScreen onOpenFiles={openFiles} onPasteLink={() => {}} onOpenSettings={() => {}} /></>;
   }
   return (
+    <>{toast}
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
         {!fs && (
@@ -44,12 +60,13 @@ export function App() {
             onToggle={() => setCollapsed((c) => !c)}
             onSelect={store.select}
             onRemove={store.remove}
-            onAddFiles={(f) => store.add(f)}
+            onAddFiles={openFiles}
           />
         )}
         <ViewerHost ref={host} item={selected} onHandle={setHandle} />
       </div>
       {!fs && <Footer position={handle?.position() ?? null} onPrev={() => handle?.prev()} onNext={() => handle?.next()} onFullscreen={toggleFullscreen} />}
     </div>
+    </>
   );
 }

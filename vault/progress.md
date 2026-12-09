@@ -77,6 +77,7 @@ Read this first in every session. It says which step we are on, what to do next 
 
 ## Log
 
+- **2026-12-09 (review fixes):** fixed the 11 review findings on `step-4-viewers`: store sniffs unknown files (so `add` is async), PDF refits on resize/full screen, folder notice, per-mount viewer slot (fixes a switch race), lazy pdf.js, self-hosted fonts, keyboard is Left/Right only, untracked tsbuildinfo and obsidian workspace, dropped two unused deps and Welcome.md. 16 unit and 9 e2e tests pass.
 - **2026-12-09 (Step 4):** contract, registry, PDF (single-page render, pdfjs-dist), image, video, unsupported on `step-4-viewers`; lint, 13 unit and 6 e2e tests pass. Fixtures added: sample.png, sample.mp4, fake.pdf. Not covered by tests: object-URL revoke on destroy, zoom. The PDF chunk is over 500 kB; consider lazy `import()` of the pdf viewer.
 - **2026-12-09 (Step 3):** layout, keyboard, full screen on `step-3-layout`; lint, 10 unit and 2 e2e tests pass. Added `tests/fixtures/sample.pdf` (3 pages).
 - **2026-12-09 (later):** Step 2 reviewed and merged with `chore/vault-and-gitignore`; lint, 10 unit tests and e2e smoke pass. Now on Step 3.

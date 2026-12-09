@@ -5,9 +5,10 @@ export function useKeyboard(handle: ViewerHandle | null, toggleFullscreen: () =>
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
+      if (e.repeat && (e.key === 'f' || e.key === 'F')) return;
       if (t.matches('input, textarea, select, [contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') handle?.next();
-      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') handle?.prev();
+      if (e.key === 'ArrowRight') handle?.next();
+      else if (e.key === 'ArrowLeft') handle?.prev();
       else if (e.key === 'f' || e.key === 'F') toggleFullscreen();
       else return;
       e.preventDefault();
