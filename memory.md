@@ -1,0 +1,86 @@
+# Memory: architecture, business logic, decisions
+
+Long-lived knowledge about Hand Remote. Update it when a rule or decision changes. See [[CLAUDE]] for the build rules and [[progress]] for status.
+
+- Design doc: https://claude.ai/artifact/T3FjsHi2WcrxPyWqYamihK
+- UI design canvas: https://claude.ai/artifact/8cmTPhGsKLwKPXPz1EzJ4d
+- Build plan: `docs/superpowers/plans/2026-12-09-hand-remote-app-plan.md`
+
+## Architecture
+
+React UI over three plain-TypeScript modules with no React inside them:
+
+1. **Session store** (`src/session/`) holds the files and links opened this session, in memory only.
+2. **Viewer registry** (`src/viewers/`) has one plug-in per file kind behind one `ViewerHandle` contract. `viewerFor(kind)` falls back to `unsupported`.
+3. **Settings** (`src/settings/profile.ts`) is the IndexedDB profile with JSON export/import.
+
+```
+input (keyboard | footer buttons | gestures in Phase 2)
+        │
+        ▼
+  ViewerHandle: position() next() prev() goTo(i) zoom(f) targets() onChange(fn) destroy()
+        │
+        ▼
+  viewer for the selected SessionItem (pdf, image, video, video-link, code, text, epub, unsupported)
+```
+
+Gestures in Phase 2 call the same `ViewerHandle` methods that the keyboard and footer call now, so no Phase 1 code is throwaway.
+
+Key types:
+- `Kind = 'pdf' | 'image' | 'video' | 'video-link' | 'code' | 'markdown' | 'text' | 'epub' | 'unsupported'`
+- `SessionItem = { id, name, kind, source: File | VideoLink }`
+- `VideoLink = { provider: 'youtube' | 'vimeo' | 'direct'; id?; src?; startSeconds?; original }`
+- `Position = { index, count, label }`
+- `SnapTarget = { id, rect, role: 'page' | 'link' | 'control' | 'block' }`
+- `Profile = { version: 1, view: 'desktop' | 'projector', cameraId: string | null, sidebarOpen: boolean }`
+
+## Business logic
+
+**Kind detection** (`detectKind(name, mime, head?)`)
+- The extension decides first and the MIME type second.
+- Code extensions: `rs ts tsx js jsx py go java c cpp h cs rb php swift kt sql sh json yaml toml html css`.
+- `md` is `markdown`.
+- An unknown file is `text` if its bytes decode as UTF-8 with no NUL bytes; otherwise it is `unsupported`.
+- `unsupported` shows a details card and never an error. A corrupt or mislabelled file (a `.pdf` that isn't a PDF) also gets the unsupported card, and the session keeps working.
+
+**Session**
+- Opening a file adds it and selects it. Several files are added in drop order and the last one is selected.
+- The same file again (same name, size and lastModified) selects the existing entry instead of adding a duplicate.
+- Folders (`type === ''`, `size === 0`, no extension) are skipped with a notice.
+- Removing the selected item selects the next item, else the previous one, else returns to the start screen. Remove revokes the item's object URLs.
+
+**Position and navigation**
+- Every viewer reports `{ index, count, label }` and the footer shows the `label`, for example `3 / 12`, `1:12 / 3:24` or `fn 2 / N`.
+- `next`/`prev` clamp at the ends and never wrap.
+- In video (file or link), `next`/`prev` seek ±10 s.
+- An image has `count: 1`, so `next`/`prev` do nothing.
+- In code, `next`/`prev` jump between top-level functions. The function boundaries come from Shiki tokens plus a brace-depth scan, with no language server.
+- PDF pages render lazily: only the visible page and its neighbours.
+
+**Video links** (`parseVideoLink(input)`)
+- `youtu.be/ID?t=42`, `youtube.com/watch?v=ID&list=…`, `m.youtube.com/watch?v=ID` and `youtube.com/shorts/ID` all resolve to the same YouTube id. `t=` becomes `startSeconds`.
+- `vimeo.com/NUMBER` gives a Vimeo id, a URL ending in a video file (`.mp4` etc.) is `direct`, and anything else is `null`, which shows an inline message.
+- Playback uses the YouTube IFrame Player API, `@vimeo/player` or `<video>`.
+- When the provider refuses embedding (YouTube errors 101/150), show "This video can't be played outside its site" with an "Open on YouTube" link.
+
+**Full screen**
+- `F` or the footer button enters full screen and Esc exits.
+- State comes only from `fullscreenchange`, so leaving full screen through the browser, F11 or alt-tab brings the sidebar and footer back.
+
+**Profile**
+- The default is `{version:1, view:'desktop', cameraId:null, sidebarOpen:true}`.
+- Import rejects invalid JSON and files whose `version` is missing or newer than the app's, and leaves the stored profile unchanged (`ProfileImportError`).
+- The camera list is read only after the user opens the settings panel.
+
+## Decisions and why
+
+- **The web app comes first, without gestures.** All functions must work well with mouse and keyboard before hand gestures are added in Phase 2.
+- **Static, free, private.** There is no login, backend or database, and files never leave the computer. This makes hosting free (Cloudflare Pages) and avoids handling anyone's data.
+- **One `ViewerHandle` contract.** Each new file kind is one plug-in, and every input method drives the same contract.
+- **Gestures snap to items, not a free cursor.** `targets()` exposes pages, links, controls and code blocks so a gesture can jump to them. This is more reliable than aiming a cursor by hand.
+- **Both hands get the same gestures with independent highlights:** left hand `#5B9BFF`, right hand `#F59E42`.
+- **Familiar gestures come first** (swipe for next/prev, pinch for zoom) before any custom ones in Gesture Studio.
+- **Desktop vs Projector view** is a profile setting. Projector view is tuned for standing away from the camera.
+- **Clean full screen:** only the file, edge to edge, with nothing drawn over it.
+- **Code is read and present only,** because it is a presenting tool, not an editor.
+- **PowerPoint** is not rendered in the browser in Phase 1. Users export slides to PDF; a `.pptx` viewer is still an open question.
