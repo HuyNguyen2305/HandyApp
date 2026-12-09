@@ -1,0 +1,86 @@
+# Progress
+
+Read this first in every session. It says which step we are on, what to do next and what comes after. The full detail of each step (files, interfaces, test cases) is in `docs/superpowers/plans/2026-12-09-hand-remote-app-plan.md` under "Task N". For rules see [[CLAUDE]], and for business logic see [[memory]].
+
+## ▶ Current step: Step 2, kind detection and session store
+
+- A finished version exists on branch **`step-2-session-store`** (commit `7bd8511`). It has 10 Vitest tests in `tests/unit/session/` (3 for kinds, 7 for the store).
+- It is **not merged into `phase-1`**.
+- Next action: review it with `ponytail-review`, merge it into `phase-1`, and run `npm run lint`, `npm test` and `npx playwright test`. If it doesn't hold up, redo the step from the plan instead.
+- Then tick Step 2 below and move this heading to Step 3.
+
+## How to work a step
+
+1. Read that step's "Task N" section in the plan.
+2. Write the failing test first and run it to watch it fail.
+3. Implement the smallest thing that passes (`ponytail`). For any UI, also use `impeccable` and `ui-ux-pro-max`.
+4. Run `npm run lint`, `npm test` and `npx playwright test`. All must pass.
+5. Run `ponytail-review` on the diff and `ponytail-audit` for dead code and dead files, and fix what they find.
+6. Commit on `phase-1` with the step's commit message.
+7. Update this file: tick the step, move **Current step** to the next one, and add a dated log line. Put new rules or decisions in `memory.md`.
+
+## Phase 1: app without gestures (mouse and keyboard). Do the steps in order.
+
+- [x] **Step 1: Skeleton, tokens, start screen, CI.**
+  - Files: `src/main.tsx`, `App.tsx`, `styles/tokens.css`, `ui/StartScreen.tsx`, `.github/workflows/ci.yml`.
+  - Done-test: `tests/e2e/smoke.spec.ts` passes. It's on `phase-1` at `7e1a9e5`.
+- [ ] **Step 2: Kind detection and session store.**
+  - Files: `src/session/{kinds,session-store,video-link}.ts`.
+  - Done-test: the unit tests in `tests/unit/session/` pass. That covers kinds by extension, add-in-order and select-last, re-adding selects the existing entry, removing selects next/prev/none, and folder entries are skipped.
+  - Built on `step-2-session-store`, not merged yet.
+- [ ] **Step 3: App layout, keyboard, true full screen.**
+  - Files: `src/ui/{Sidebar,Footer,ViewerHost}.tsx`, `ui/useKeyboard.ts`, `ui/fullscreen.ts`.
+  - Done-test: `tests/e2e/layout.spec.ts`. After opening `sample.pdf`, the footer shows `1 / 3`, and ArrowRight changes it to `2 / 3`. The sidebar collapses to 68 px. `F` puts the viewer element in `document.fullscreenElement` and hides the sidebar and footer. Leaving full screen any way (Esc or `document.exitFullscreen()`) restores the layout.
+- [ ] **Step 4: Viewer contract, registry; PDF, image, video and unsupported viewers.**
+  - Files: `src/viewers/{contract,registry,pdf,image,video,unsupported}.ts`.
+  - Done-test: in e2e, the PDF reports `1 / 3`, clamps at both ends and renders lazily. `fake.pdf` shows the unsupported card. The video label is `0:00 / 0:02`. `destroy()` revokes object URLs.
+- [ ] **Step 5: Code, markdown/text and EPUB viewers.**
+  - Files: `src/viewers/{code,text,epub}.ts`.
+  - Done-test: `sample.rs` is highlighted with Shiki, and `next()` jumps between functions with the label `fn 2 / N`. Nothing is `contenteditable`. Text pages by screen height. The EPUB count equals its spine length.
+- [ ] **Step 6: Video links.**
+  - Files: `src/session/video-link.ts` (`parseVideoLink`), `src/viewers/video-link.ts`, `src/ui/PasteLinkDialog.tsx`.
+  - Done-test: these all resolve to the same YouTube id: `youtu.be/ID?t=42` (with `startSeconds: 42`), `watch?v=ID&list=…`, `m.youtube.com` and `/shorts/ID`. A Vimeo URL gives a Vimeo id, a `.mp4` URL is direct, and junk gives `null`. YouTube errors 101/150 show "This video can't be played outside its site" with an "Open on YouTube" link.
+- [ ] **Step 7: Settings panel and profile.**
+  - Files: `src/settings/profile.ts`, `src/ui/SettingsPanel.tsx`.
+  - Done-test: the defaults are right. Save→load and export→import round-trip. Importing `{version:2}` or bad JSON throws and leaves the stored profile unchanged. The Desktop/Projector buttons set `aria-pressed`.
+- [ ] **Phase 1 wrap-up.**
+  - A full `ponytail-audit`.
+  - Connect Cloudflare Pages (build `npm run build`, output `dist`).
+  - Merge `phase-1` into `main`.
+
+## Learnings (read before Steps 3–4)
+
+- **Step 3 needs Step 4's `ViewerHandle`.** Either build the contract and the PDF viewer alongside Step 3, or use a stub handle until Step 4.
+- **Viewer behaviour tests belong in Playwright e2e,** not Vitest, because pdf.js, video and the Fullscreen API need a real browser. Vitest + jsdom is for pure logic only.
+- **Create these fixtures in `tests/fixtures/` when Step 3 or 4 needs them:**
+  - `sample.pdf` (3 pages)
+  - `sample.png`
+  - `sample.mp4` (2 s)
+  - `sample.rs`
+  - `sample.md`
+  - `sample.epub`
+  - `fake.pdf` (plain text, not a real PDF)
+  - `sample.bin` (random bytes)
+- **The session store calls `detectKind()` without reading bytes,** so a file with an unknown extension gets kind `unsupported`. The unsupported viewer then sniffs the first bytes and shows the file as text if it is valid UTF-8 with no NUL bytes.
+- **`add(files)` returns the number of folder entries it skipped.** The UI shows a notice when that is more than 0.
+
+## Phase 2: hand gestures (not started; only after every Phase 1 function works well)
+
+1. Hand tracking with MediaPipe in a Web Worker
+2. Rust→WASM gesture engine
+3. Snap targets and two-hand highlights
+4. Rules table
+5. Gesture Studio and calibration
+6. Projector-view tuning
+
+## Open questions
+
+- Should there be a `.pptx` viewer, or should users keep exporting to PDF?
+
+## Log
+
+- **2026-12-09:**
+  - Wrote the plan.
+  - Step 1 is on `phase-1`. Step 2 is built on `step-2-session-store` and not merged.
+  - Verified local setup: `npm install` is clean, the smoke e2e test passes 1/1, and there are no unit tests on `phase-1` yet.
+  - Added `CLAUDE.md`, `memory.md` and `progress.md`.
