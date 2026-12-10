@@ -11,8 +11,7 @@ export interface ViewerHandle {
   goTo(index: number): void;
   zoom(factor: number): void;
   // Optional: a viewer that cannot do one of these leaves it out, and the gesture does nothing there.
-  scroll?(dy: number): void; // dy of 1 = half a screen down, -1 = half a screen up
-  pan?(dx: number, dy: number): void; // the content follows the hand: dx, dy are its movement as a fraction of the view
+  pan?(dx: number, dy: number): void; // the content follows the hand: dx, dy are its movement as a fraction of the view; a video moves through its time instead
   volume?(delta: number): void;
   playPause?(): void;
   targets(): SnapTarget[];
