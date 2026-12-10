@@ -20,6 +20,21 @@ function setup(index = 2, count = 10) {
 const pointer = (x = 0.5, y = 0.5): GestureEvent => ({ type: 'pointer', hand: 'right', x, y });
 
 describe('dispatcher', () => {
+  it('a two-finger scroll over a [data-gesture-scroll] list scrolls that list; elsewhere nothing', () => {
+    const { dispatch, plain, under } = setup();
+    const list = document.createElement('ul'), item = document.createElement('li');
+    list.setAttribute('data-gesture-scroll', '');
+    list.append(item);
+    list.scrollBy = vi.fn() as unknown as typeof list.scrollBy;
+    document.body.append(list);
+    under(item);
+    dispatch({ type: 'scroll', hand: 'right', dy: 0.1, x: 0.1, y: 0.5 });
+    expect(list.scrollBy).toHaveBeenCalledWith({ top: 0.1 * innerHeight * 2 });
+    under(plain);
+    dispatch({ type: 'scroll', hand: 'right', dy: 0.1, x: 0.9, y: 0.5 });
+    expect(list.scrollBy).toHaveBeenCalledTimes(1);
+  });
+
   it('swipes change file or scroll', () => {
     const { handle, dispatch } = setup();
     dispatch({ type: 'swipe', hand: 'right', dir: 'right' });

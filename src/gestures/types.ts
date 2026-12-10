@@ -9,7 +9,7 @@ export type GestureEvent =
   | { type: 'choose' | 'open' | 'options'; hand: Side; x: number; y: number }
   | { type: 'drag'; hand: Side; phase: 'start' | 'move' | 'end'; dx: number; dy: number }
   | { type: 'swipe'; hand: Side; dir: 'left' | 'right' | 'up' | 'down' }
-  | { type: 'scroll'; hand: Side; dy: number }
+  | { type: 'scroll'; hand: Side; dy: number; x: number; y: number } // x, y: between the two fingertips
   | { type: 'zoom'; factor: number }
   | { type: 'pan'; dx: number; dy: number }
   | { type: 'fullscreen'; on: boolean }

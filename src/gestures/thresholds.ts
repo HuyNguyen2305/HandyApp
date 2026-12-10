@@ -14,3 +14,7 @@ export const SWIPE_SPEED = 1.2; // wrist speed, frame widths per second
 export const SWIPE_DISTANCE = 0.2; // travel at that speed before it counts
 export const SETTLE_S = 0.3; // a hand must have been in view this long first, so a hand entering fast is not a swipe
 export const SWIPE_COOLDOWN_S = 0.6; // after a swipe, the return stroke is ignored
+
+// Two-finger scroll (index and middle out, the rest curled): vertical travel of the fingertips.
+export const SCROLL_GAIN = 2; // list distance per fingertip distance, in screen heights
+export const SCROLL_DEADBAND = 0.002; // per frame, ignores jitter

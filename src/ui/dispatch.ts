@@ -1,3 +1,4 @@
+import { SCROLL_GAIN } from '../gestures/thresholds';
 import type { GestureEvent, Side } from '../gestures/types';
 import type { ViewerHandle } from '../viewers/contract';
 
@@ -30,6 +31,8 @@ export function createDispatcher({ handle, layer }: DispatchDeps): (e: GestureEv
       case 'choose': (targetAt(e.x, e.y) as HTMLElement | null)?.click(); break;
       case 'open': { const t = targetAt(e.x, e.y); if (t) { (t as HTMLElement).click(); fire(t, 'dblclick'); } break; }
       case 'options': { const t = targetAt(e.x, e.y); if (t) fire(t, 'contextmenu'); break; }
+      // Two fingers over the file bar (or any [data-gesture-scroll] list) scroll that list.
+      case 'scroll': document.elementFromPoint(e.x * innerWidth, e.y * innerHeight)?.closest('[data-gesture-scroll]')?.scrollBy({ top: e.dy * innerHeight * SCROLL_GAIN }); break;
       // The user's list says left = previous, right = next; up and down scroll the way the hand moves.
       case 'swipe':
         if (e.dir === 'left') h?.prev();
