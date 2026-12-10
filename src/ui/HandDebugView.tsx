@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Tracker, TrackerStatus } from '../hands/tracker';
+import type { Tracker, TrackerStats, TrackerStatus } from '../hands/tracker';
 import type { FingerName, HandFrame } from '../hands/types';
 import type { Profile } from '../settings/profile';
 
@@ -25,6 +25,10 @@ function draw(canvas: HTMLCanvasElement | null, frame: HandFrame) {
     for (const p of h.landmarks) { g.beginPath(); g.arc(p.x * W, p.y * H, 3, 0, 7); g.fill(); }
   }
 }
+
+const statsLine = (s: TrackerStats) => `Camera ${Math.round(s.cameraFps)} frames/s · detection on the ${s.delegate ?? '…'}, ${Math.round(s.fps)} frames/s, ${Math.round(s.detectMs)} ms each`;
+// Below this the camera has slowed itself down; a webcam does that in a dark room, and gestures get slow and hard to see.
+const SLOW_CAMERA_FPS = 15;
 
 const describe = (f: HandFrame['hands'][number]) => {
   const out = (Object.keys(f.fingers) as FingerName[]).filter((n) => f.fingers[n] === 'extended');
@@ -61,6 +65,12 @@ export function HandDebugView({ tracker, profile }: { tracker: Tracker; profile:
         <canvas ref={canvas} width={W} height={H} style={{ position: 'absolute', inset: 0 }} />
       </div>
       {note && <span role="status" style={{ color: 'var(--muted)', fontSize: 14 }}>{note}</span>}
+      {running && <span data-testid="hand-stats" style={{ fontSize: 14, color: 'var(--muted)' }}>{statsLine(tracker.stats())}</span>}
+      {running && tracker.stats().cameraFps > 0 && tracker.stats().cameraFps < SLOW_CAMERA_FPS && (
+        <span role="status" style={{ fontSize: 14, color: 'var(--text-2)' }}>
+          The camera is sending only {Math.round(tracker.stats().cameraFps)} frames a second, usually because the room is too dark. More light on your hands makes gestures faster and easier to see.
+        </span>
+      )}
       {running && (
         <div style={{ fontSize: 14, color: 'var(--text-2)', display: 'flex', flexDirection: 'column', gap: 4 }}>
           {frame?.hands.length ? frame.hands.map((h) => <span key={h.side}>{describe(h)}</span>) : <span>No hands</span>}

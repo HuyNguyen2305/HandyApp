@@ -19,7 +19,7 @@ class FakeWorker {
   emit(data: unknown) { this.onmessage?.({ data }); }
 }
 
-function setup(opts: { media?: () => Promise<unknown>; init?: (w: FakeWorker) => void; play?: () => Promise<void> } = {}) {
+function setup(opts: { media?: () => Promise<unknown>; init?: (w: FakeWorker) => void; play?: () => Promise<void>; now?: () => number } = {}) {
   const tracks: FakeTrack[] = [];
   const workers: FakeWorker[] = [];
   let frameCb: (() => void) | null = null;
@@ -29,7 +29,7 @@ function setup(opts: { media?: () => Promise<unknown>; init?: (w: FakeWorker) =>
     createWorker: () => { const w = new FakeWorker(opts.init ?? ((x) => x.emit({ type: 'ready' }))); workers.push(w); return w; },
     createVideo: () => ({ srcObject: null, videoWidth: 640, videoHeight: 480, play: opts.play ?? (async () => {}), requestVideoFrameCallback: (cb: () => void) => { frameCb = cb; return 1; }, cancelVideoFrameCallback: () => { frameCb = null; } }),
     grab: async () => ({ close() {} }) as ImageBitmap,
-    now: () => 0,
+    now: opts.now ?? (() => 0),
   } as unknown as TrackerDeps;
   const tracker = createTracker(deps);
   const statuses: TrackerStatus[] = [];
@@ -90,6 +90,34 @@ describe('tracker', () => {
     expect(tracks.every((t) => t.readyState === 'ended')).toBe(true);
     expect(media).toHaveBeenCalledTimes(1);
     expect(workers).toHaveLength(1);
+  });
+  it('stats() says which processor runs the detection, how many frames a second it manages and how long each takes', async () => {
+    let clock = 0;
+    const { tracker, workers, tick } = setup({ now: () => clock, init: (w) => w.emit({ type: 'ready', delegate: 'GPU' }) });
+    await tracker.start(opts);
+    for (let i = 0; i < 20; i++) {
+      await tick();
+      const sent = (workers[0].posted.filter((m) => m.type === 'frame').at(-1) as unknown as { time: number }).time;
+      clock += 20; // detection takes 20 ms
+      workers[0].emit({ type: 'hands', time: sent, hands: [] });
+      clock += 30; // the next camera frame comes 50 ms after the last one: 20 frames a second
+    }
+    const s = tracker.stats();
+    expect(s.delegate).toBe('GPU');
+    expect(s.detectMs).toBeCloseTo(20, 0);
+    expect(s.fps).toBeCloseTo(20, 0);
+  });
+  it('stats() also says how many frames a second the camera itself sends (a dark room slows a webcam to 7.5)', async () => {
+    let clock = 0;
+    const { tracker, workers, tick } = setup({ now: () => clock });
+    await tracker.start(opts);
+    for (let i = 0; i < 20; i++) {
+      clock += 133; // a new camera frame every 133 ms
+      await tick();
+      const sent = (workers[0].posted.filter((m) => m.type === 'frame').at(-1) as unknown as { time: number }).time;
+      workers[0].emit({ type: 'hands', time: sent, hands: [] });
+    }
+    expect(tracker.stats().cameraFps).toBeCloseTo(7.5, 0);
   });
   it('sends one frame at a time and turns the worker reply into a HandFrame', async () => {
     const { tracker, workers, tick } = setup();
