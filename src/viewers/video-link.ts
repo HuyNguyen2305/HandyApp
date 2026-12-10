@@ -3,7 +3,7 @@ import type { VideoLink } from '../session/video-link';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-type Player = { time(): number; duration(): number; seek(t: number): void; listen(fn: () => void): () => void; destroy(): void };
+type Player = { time(): number; duration(): number; seek(t: number): void; playPause(): void; listen(fn: () => void): () => void; destroy(): void };
 
 let ytApi: Promise<void> | undefined;
 const loadYouTube = () => ytApi ??= new Promise<void>((ok, fail) => {
@@ -40,7 +40,7 @@ async function youtube(box: HTMLElement, link: VideoLink, blocked: () => void): 
       },
     });
   });
-  if (dead) return { time: () => 0, duration: () => 0, seek() {}, listen: () => () => {}, destroy() {} };
+  if (dead) return { time: () => 0, duration: () => 0, seek() {}, playPause() {}, listen: () => () => {}, destroy() {} };
   let seen = '';
   const poll = setInterval(() => { // tell the page only when the clock or length changed, not every tick
     const now = `${Math.floor(yt.getCurrentTime?.() ?? 0)}/${Math.floor(yt.getDuration?.() ?? 0)}`;
@@ -50,6 +50,7 @@ async function youtube(box: HTMLElement, link: VideoLink, blocked: () => void): 
     time: () => yt.getCurrentTime?.() ?? 0,
     duration: () => yt.getDuration?.() ?? 0,
     seek: (t) => yt.seekTo(t, true),
+    playPause: () => (yt.getPlayerState?.() === 1 ? yt.pauseVideo?.() : yt.playVideo?.()), // 1 = playing
     listen: (fn) => { subs.add(fn); return () => subs.delete(fn); },
     destroy() { clearInterval(poll); stop(); },
   };
@@ -65,6 +66,7 @@ async function vimeo(box: HTMLElement, link: VideoLink): Promise<Player> {
   return {
     time: () => t, duration: () => d,
     seek: (s) => void p.setCurrentTime(s),
+    playPause: () => void p.getPaused().then((paused) => (paused ? p.play() : p.pause())).catch(() => {}),
     listen: (fn) => { subs.add(fn); return () => subs.delete(fn); },
     destroy: () => void p.destroy(),
   };
@@ -79,6 +81,7 @@ async function direct(box: HTMLElement, link: VideoLink): Promise<Player> {
   return {
     time: () => v.currentTime, duration: () => v.duration,
     seek: (s) => { v.currentTime = s; },
+    playPause() { if (v.paused) void v.play().catch(() => {}); else v.pause(); },
     listen(fn) { v.addEventListener('timeupdate', fn); return () => v.removeEventListener('timeupdate', fn); },
     destroy() { v.pause(); v.removeAttribute('src'); },
   };
@@ -103,6 +106,7 @@ export const videoLink: Viewer = {
       prev: () => seek(player.time() - 10),
       goTo: seek,
       zoom() {},
+      playPause: player.playPause,
       targets: () => [],
       onChange: player.listen,
       destroy() { player.destroy(); el.replaceChildren(); },

@@ -19,6 +19,7 @@ export const video: Viewer = {
       prev: () => seek(v.currentTime - 10),
       goTo: seek,
       zoom() {},
+      playPause() { if (v.paused) void v.play().catch(() => {}); else v.pause(); }, // the browser may refuse to start it
       targets: () => [],
       onChange(fn) {
         v.addEventListener('timeupdate', fn); v.addEventListener('seeked', fn);

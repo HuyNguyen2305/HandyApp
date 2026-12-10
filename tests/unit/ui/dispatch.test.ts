@@ -6,7 +6,7 @@ const rect = { left: 5, top: 6, width: 70, height: 44 } as DOMRect;
 function setup(index = 2, count = 10) {
   const handle = {
     position: () => ({ index, count, label: '' }),
-    next: vi.fn(), prev: vi.fn(), goTo: vi.fn(), zoom: vi.fn(), targets: () => [], onChange: () => () => {}, destroy: vi.fn(), scroll: vi.fn(), pan: vi.fn(),
+    next: vi.fn(), prev: vi.fn(), goTo: vi.fn(), zoom: vi.fn(), targets: () => [], onChange: () => () => {}, destroy: vi.fn(), scroll: vi.fn(), pan: vi.fn(), playPause: vi.fn(),
   } satisfies ViewerHandle;
   const layer = vi.fn();
   const dispatch = createDispatcher({ handle: () => handle, layer });
@@ -45,6 +45,12 @@ describe('dispatcher', () => {
     const { handle, dispatch } = setup();
     dispatch({ type: 'pan', dx: 0.05, dy: -0.01 });
     expect(handle.pan).toHaveBeenCalledWith(0.1, -0.02);
+  });
+
+  it('playpause plays or pauses the viewer', () => {
+    const { handle, dispatch } = setup();
+    dispatch({ type: 'playpause' });
+    expect(handle.playPause).toHaveBeenCalledTimes(1);
   });
 
   it('swipes change file or scroll', () => {

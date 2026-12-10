@@ -30,6 +30,7 @@ export function createDispatcher({ handle, layer }: DispatchDeps): (e: GestureEv
       case 'pointer-lost':
         if (pointing?.hand === e.hand) { pointing = null; before = null; layer(null, null); }
         break;
+      case 'playpause': h?.playPause?.(); break;
       case 'pan': h?.pan?.(e.dx * PAN_GAIN, e.dy * PAN_GAIN); break;
       case 'zoom': h?.zoom(e.factor); break;
       case 'choose': (targetAt(e.x, e.y) as HTMLElement | null)?.click(); break;

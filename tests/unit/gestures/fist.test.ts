@@ -46,3 +46,36 @@ describe('fist recognizer: drag', () => {
     expect(pans(r.update(f.at(133, [{ side: 'right', landmarks: fist({ x: 0.8 }) }])).events)).toEqual([]);
   });
 });
+
+describe('fist recognizer: hold still to play or pause', () => {
+  const still = (x = 0.5) => () => [{ side: 'right' as const, landmarks: fist({ x, y: 0.6 }) }];
+  const count = (ev: GestureEvent[]) => ev.filter((e) => e.type === 'playpause').length;
+
+  it('a fist held still 2.1 s plays/pauses once; 1.9 s does nothing', () => {
+    const a = setup();
+    expect(count(run(a.f, 0, 1900, still(), a.feed))).toBe(0);
+    const b = setup();
+    expect(count(run(b.f, 0, 2100, still(), b.feed))).toBe(1);
+  });
+
+  it('moving the fist restarts the count', () => {
+    const a = setup();
+    run(a.f, 0, 1500, still(0.3), a.feed);
+    expect(count(run(a.f, 1533, 3000, still(0.5), a.feed))).toBe(0);
+    expect(count(run(a.f, 3033, 3700, still(0.5), a.feed))).toBe(1);
+  });
+
+  it('holding longer does not repeat', () => {
+    const a = setup();
+    expect(count(run(a.f, 0, 6000, still(), a.feed))).toBe(1);
+  });
+
+  it('a fist that just closed from an open palm does not pause until it has moved and held still', () => {
+    const a = setup();
+    const palm = () => [{ side: 'right' as const, landmarks: openPalm({ x: 0.5, y: 0.6 }) }];
+    run(a.f, 0, 300, palm, a.feed);
+    expect(count(run(a.f, 333, 4000, still(), a.feed))).toBe(0);
+    run(a.f, 4033, 4100, still(0.7), a.feed); // moved
+    expect(count(run(a.f, 4133, 6300, still(0.7), a.feed))).toBe(1);
+  });
+});

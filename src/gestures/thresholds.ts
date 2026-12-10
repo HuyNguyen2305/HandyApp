@@ -26,3 +26,6 @@ export const ZOOM_HOLD_S = 0.4; // after a zoom the hand stays claimed this long
 // Fist (all four fingers curled).
 export const FIST_MOVE = 0.01; // distance from the last pan before a new one, ignores a trembling hand
 export const PAN_GAIN = 2; // content distance per hand distance, in view widths
+export const FIST_HOLD_S = 2; // a fist held still this long plays or pauses
+export const FIST_STILL_RADIUS = 0.03; // "still" = staying within this distance of where it stopped
+export const POSE_CHANGE_S = 0.5; // a fist counts as "just closed from a palm" if it was a palm this recently

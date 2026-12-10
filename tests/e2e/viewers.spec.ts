@@ -104,6 +104,13 @@ test('video link: a direct .mp4 plays and seeks', async ({ page }) => {
   await page.route('https://example.test/clip.mp4', (r) => r.fulfill({ path: 'tests/fixtures/sample.mp4', contentType: 'video/mp4' }));
   await paste(page, 'https://example.test/clip.mp4');
   await expect(page.getByTestId('footer')).toContainText('0:00 / 0:02');
+  const paused = () => page.locator('[data-testid="viewer-host"] video').evaluate((v: HTMLVideoElement) => v.paused);
+  await page.getByTestId('viewer-host').click({ position: { x: 5, y: 5 } }); // a click first, as a presenter has: the browser then lets the video play
+  expect(await paused()).toBe(true);
+  await page.evaluate(() => (window as any).__handle.playPause());
+  await expect.poll(paused).toBe(false);
+  await page.evaluate(() => (window as any).__handle.playPause());
+  await expect.poll(paused).toBe(true);
 });
 
 test('video link: YouTube error 101/150 offers Open on YouTube', async ({ page }) => {
@@ -158,6 +165,17 @@ test('code: after scrolling by hand, the label follows the scroll', async ({ pag
   await expect(page.getByTestId('footer')).toContainText('fn 1 / 4');
   await page.locator('[data-testid="viewer-host"] pre.shiki').evaluate((p) => { p.parentElement!.scrollTop = 1e6; });
   await expect(page.getByTestId('footer')).not.toContainText('fn 1 / 4');
+});
+
+test('video: playPause() plays and pauses the file', async ({ page }) => {
+  await open(page, 'sample.mp4');
+  const v = page.locator('[data-testid="viewer-host"] video');
+  await expect(v).toBeVisible();
+  await page.getByTestId('viewer-host').click({ position: { x: 5, y: 5 } });
+  await page.evaluate(() => (window as any).__handle.playPause());
+  await expect.poll(() => v.evaluate((x: HTMLVideoElement) => x.paused)).toBe(false);
+  await page.evaluate(() => (window as any).__handle.playPause());
+  await expect.poll(() => v.evaluate((x: HTMLVideoElement) => x.paused)).toBe(true);
 });
 
 test('code: scroll() moves the code by half a screen', async ({ page }) => {
