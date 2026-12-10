@@ -60,6 +60,17 @@ it.each([100, 200, 300])('pointing, then turning the hand into a thumbs up over 
   const ev = chain(30, (t) => (t < 1000 ? point() : t < 1000 + ms ? lerp(point(), thumbUp(), (t - 1000) / ms) : t < 1400 + ms ? thumbUp() : fist()), 2500);
   expect(types(ev)).toEqual(['confirm']);
 });
+// Real hands often point with the thumb out, which is the zoom-out shape.
+it.each([100, 200, 300])('pointing with the thumb out, then turning into a thumbs up over %i ms, clicks once and does not zoom', (ms) => {
+  const ev = chain(30, (t) => (t < 1000 ? thumbIndex(1.4) : t < 1000 + ms ? lerp(thumbIndex(1.4), thumbUp(), (t - 1000) / ms) : t < 1400 + ms ? thumbUp() : fist()), 2500);
+  expect(types(ev)).toEqual(['confirm']);
+});
+// A held grip is never quite still: a little drift is still a zoom in when it opens; moving it past the drag start is a drag.
+it.each([[0.02, 'zooms in'], [0.04, 'drags']] as const)('a grip drifting %s while held 1 s, then opened, %s', (drift, result) => {
+  const ev = chain(30, (t) => (t < 1300 ? bloom(0, { x: ramp(t, 300, 1300, 0.5, 0.5 + drift) }) : bloom(ramp(t, 1300, 1600, 0, 1), { x: 0.5 + drift })), 2300);
+  if (result === 'zooms in') { expect(zooms(ev)).toContain('in'); expect(types(ev)).not.toContain('drag'); }
+  else { expect(types(ev)).toContain('drag'); expect(zooms(ev)).toEqual([]); }
+});
 it.each([['a fist', fist], ['an open hand', openPalm]] as const)('pointing, then closing or opening the hand into %s, does not zoom', (_, make) => {
   expect(zooms(chain(30, (t) => (t < 1000 ? point() : t < 1150 ? lerp(point(), make(), (t - 1000) / 150) : make()), 2000))).toEqual([]);
 });
