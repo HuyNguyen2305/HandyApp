@@ -10,14 +10,14 @@ function setup(index = 2, count = 10) {
   } satisfies ViewerHandle;
   const layer = vi.fn();
   const fullscreen = vi.fn();
-  const toggleSidebar = vi.fn();
-  const dispatch = createDispatcher({ handle: () => handle, layer, fullscreen, toggleSidebar });
+  const toggleSidebar = vi.fn(), selectFile = vi.fn();
+  const dispatch = createDispatcher({ handle: () => handle, layer, fullscreen, toggleSidebar, selectFile });
   const button = document.createElement('button');
   button.getBoundingClientRect = () => rect;
   const plain = document.createElement('div');
   document.body.append(button, plain);
   const under = (el: Element | null) => { document.elementFromPoint = vi.fn(() => el); };
-  return { handle, layer, fullscreen, toggleSidebar, dispatch, button, plain, under };
+  return { handle, layer, fullscreen, toggleSidebar, selectFile, dispatch, button, plain, under };
 }
 const pointer = (x = 0.5, y = 0.5): GestureEvent => ({ type: 'pointer', hand: 'right', x, y });
 
@@ -65,15 +65,35 @@ describe('dispatcher', () => {
   });
 
   describe('confirm', () => {
-    it('presses the button that was pointed at a moment ago, even though pointing has since ended', () => {
+    let now = 1000;
+    beforeEach(() => { now = 1000; vi.spyOn(performance, 'now').mockImplementation(() => now); });
+    afterEach(() => vi.restoreAllMocks());
+
+    it('presses the button the hand rested on, even though pointing has since ended', () => {
       const { dispatch, button, under } = setup();
       const click = vi.fn();
       button.addEventListener('click', click);
       under(button);
       dispatch(pointer());
+      now += 400;
+      dispatch(pointer());
       dispatch({ type: 'pointer-lost', hand: 'right' });
       dispatch({ type: 'confirm' });
       expect(click).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not press a button the finger only swept across', () => {
+      const { dispatch, button, plain, under } = setup();
+      const click = vi.fn();
+      button.addEventListener('click', click);
+      under(button);
+      dispatch(pointer());
+      now += 100;
+      under(plain);
+      dispatch(pointer(0.9, 0.5));
+      dispatch({ type: 'pointer-lost', hand: 'right' });
+      dispatch({ type: 'confirm' });
+      expect(click).not.toHaveBeenCalled();
     });
 
     it('forgets what was pointed at after 3 seconds', () => {
@@ -81,27 +101,30 @@ describe('dispatcher', () => {
       const click = vi.fn();
       button.addEventListener('click', click);
       under(button);
-      let now = 1000;
-      const spy = vi.spyOn(performance, 'now').mockImplementation(() => now);
+      dispatch(pointer());
+      now += 400;
       dispatch(pointer());
       dispatch({ type: 'pointer-lost', hand: 'right' });
       now += 3500;
       dispatch({ type: 'confirm' });
-      spy.mockRestore();
       expect(click).not.toHaveBeenCalled();
     });
 
-    it('with a dialog open and nothing pointed at, presses the dialog\'s main button', () => {
+    it('with a dialog open and nothing pointed at, presses the dialog\'s default button, not just any primary one', () => {
       const { dispatch } = setup();
-      const dlg = document.createElement('dialog'), ok = document.createElement('button');
-      ok.className = 'btn btn-primary';
-      dlg.append(ok);
+      const dlg = document.createElement('dialog'), mode = document.createElement('button'), done = document.createElement('button');
+      mode.className = 'btn btn-primary'; // e.g. the chosen view in Settings
+      done.className = 'btn btn-primary';
+      done.setAttribute('data-gesture-default', '');
+      dlg.append(mode, done);
       document.body.append(dlg);
       dlg.setAttribute('open', '');
-      const click = vi.fn();
-      ok.addEventListener('click', click);
+      const clickMode = vi.fn(), clickDone = vi.fn();
+      mode.addEventListener('click', clickMode);
+      done.addEventListener('click', clickDone);
       dispatch({ type: 'confirm' });
-      expect(click).toHaveBeenCalledTimes(1);
+      expect(clickDone).toHaveBeenCalledTimes(1);
+      expect(clickMode).not.toHaveBeenCalled();
       dlg.remove();
     });
   });
@@ -112,20 +135,29 @@ describe('dispatcher', () => {
     expect(handle.playPause).toHaveBeenCalledTimes(1);
   });
 
-  it('swipes change file or scroll', () => {
-    const { handle, dispatch } = setup();
+  it('swipes left and right go to the previous and next file; up and down scroll', () => {
+    const { handle, selectFile, dispatch } = setup();
     dispatch({ type: 'swipe', hand: 'right', dir: 'right' });
-    expect(handle.next).toHaveBeenCalledTimes(1);
+    expect(selectFile).toHaveBeenLastCalledWith(1);
     dispatch({ type: 'swipe', hand: 'right', dir: 'left' });
-    expect(handle.prev).toHaveBeenCalledTimes(1);
+    expect(selectFile).toHaveBeenLastCalledWith(-1);
     dispatch({ type: 'swipe', hand: 'right', dir: 'down' });
     expect(handle.scroll).toHaveBeenLastCalledWith(1);
     dispatch({ type: 'swipe', hand: 'right', dir: 'up' });
     expect(handle.scroll).toHaveBeenLastCalledWith(-1);
+    expect(handle.next).not.toHaveBeenCalled();
+  });
+
+  it('a viewer that throws does not break the gestures', () => {
+    const { handle, dispatch } = setup();
+    handle.scroll.mockImplementation(() => { throw new Error('detached'); });
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() => dispatch({ type: 'swipe', hand: 'right', dir: 'down' })).not.toThrow();
+    spy.mockRestore();
   });
 
   it('swipes do nothing with no viewer open', () => {
-    const dispatch = createDispatcher({ handle: () => null, layer: vi.fn(), fullscreen: vi.fn(), toggleSidebar: vi.fn() });
+    const dispatch = createDispatcher({ handle: () => null, layer: vi.fn(), fullscreen: vi.fn(), toggleSidebar: vi.fn(), selectFile: vi.fn() });
     expect(() => dispatch({ type: 'swipe', hand: 'left', dir: 'left' })).not.toThrow();
   });
 
@@ -199,8 +231,8 @@ describe('dispatcher', () => {
     expect(handle.goTo).not.toHaveBeenCalled();
   });
 
-  it('dragging when the length is unknown (a video before it has loaded) does nothing', () => {
-    const { handle, dispatch, plain, under } = setup(0, NaN);
+  it.each([NaN, 0])('dragging when the length is unknown (%s: a video before it has loaded) does nothing', (count) => {
+    const { handle, dispatch, plain, under } = setup(0, count);
     under(plain);
     dispatch(pointer());
     dispatch({ type: 'drag', hand: 'right', phase: 'start', dx: 0, dy: 0 });

@@ -132,6 +132,19 @@ describe('fist recognizer: full screen by changing hand', () => {
     expect(fs(ev2)).toEqual([]);
   });
 
+  it('a fist that is panning, then opened, is not full screen; nor is a grab right after a palm', () => {
+    const a = setup();
+    const moving = (t: number) => [{ side: 'right' as const, landmarks: fist({ x: 0.3 + 0.3 * (t / 500), y: 0.6 }) }];
+    const ev = [...run(a.f, 0, 500, moving, a.feed), ...run(a.f, 533, 1500, pose(openPalm), a.feed)];
+    expect(fs(ev)).toEqual([]);
+    const b = setup();
+    const grab = [...run(b.f, 0, 400, pose(openPalm), b.feed), ...run(b.f, 433, 1500, (t) => [{ side: 'right' as const, landmarks: fist({ x: 0.5 + 0.2 * Math.min(1, (t - 433) / 300), y: 0.6 }) }], b.feed)];
+    expect(fs(grab)).toEqual([]);
+    const c = setup();
+    const brief = [...run(c.f, 0, 400, pose(openPalm), c.feed), ...run(c.f, 433, 600, pose(fist), c.feed), ...run(c.f, 633, 1500, pose(openPalm), c.feed)];
+    expect(fs(brief)).toEqual([]);
+  });
+
   it('toggling on and then off again works', () => {
     const a = setup();
     const ev = [...run(a.f, 0, 400, pose(fist), a.feed), ...run(a.f, 433, 1000, pose(openPalm), a.feed), ...run(a.f, 1033, 2000, pose(fist), a.feed)];

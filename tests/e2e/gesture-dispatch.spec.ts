@@ -4,14 +4,19 @@ import { test, expect, type Page } from '@playwright/test';
 // so the whole chain from event to viewer and overlay runs in a real browser.
 const send = (page: Page, e: object) => page.evaluate((ev) => (window as any).__dispatch(ev), e);
 
-test('swipes change the page; pointing highlights Next and choosing presses it', async ({ page }) => {
+test('swipes change the file; pointing highlights Next and choosing presses it', async ({ page }) => {
   await page.goto('/');
-  await page.getByTestId('file-input').setInputFiles('tests/fixtures/sample.pdf');
+  await page.getByTestId('file-input').setInputFiles(['tests/fixtures/sample.png', 'tests/fixtures/sample.pdf']);
   const footer = page.getByTestId('footer');
+  const current = page.getByTestId('sidebar').locator('[aria-current="true"]');
+  await expect(current).toHaveAttribute('title', 'sample.pdf'); // the last one added is open
   await expect(footer).toContainText('1 / 3');
-  await send(page, { type: 'swipe', hand: 'right', dir: 'right' });
-  await expect(footer).toContainText('2 / 3');
+  await send(page, { type: 'swipe', hand: 'right', dir: 'right' }); // already the last file: stays
+  await expect(current).toHaveAttribute('title', 'sample.pdf');
   await send(page, { type: 'swipe', hand: 'right', dir: 'left' });
+  await expect(current).toHaveAttribute('title', 'sample.png');
+  await send(page, { type: 'swipe', hand: 'right', dir: 'right' });
+  await expect(current).toHaveAttribute('title', 'sample.pdf');
   await expect(footer).toContainText('1 / 3');
 
   const box = (await page.getByRole('button', { name: 'Next' }).boundingBox())!, vp = page.viewportSize()!;

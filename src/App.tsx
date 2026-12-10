@@ -69,6 +69,7 @@ export function App() {
     if (host.current) void enterFullscreen(host.current).catch(() => setAppFull(true));
   }, []);
   const toggleFullscreen = useCallback(() => setFullscreen(!(document.fullscreenElement || appFullRef.current)), [setFullscreen]);
+  useEffect(() => { if (!selected) setAppFull(false); }, [selected]); // with nothing open there are no controls to hide
   useEffect(() => {
     if (!appFull) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setAppFull(false); };
@@ -84,10 +85,14 @@ export function App() {
   settingsOpen.current = settings;
   const gesturesNow = useRef(profile.gestures);
   gesturesNow.current = profile.gestures;
+  const selectFile = useCallback((delta: -1 | 1) => {
+    const list = store.items(), at = list.findIndex((i) => i.id === store.selected()?.id), next = list[at + delta];
+    if (at >= 0 && next) store.select(next.id); // at either end it stays
+  }, []);
   const profileRef = useRef(profile);
   profileRef.current = profile;
   const toggleSidebar = useCallback(() => update({ ...profileRef.current, sidebarOpen: !profileRef.current.sidebarOpen }), [update]);
-  const dispatch = useMemo(() => createDispatcher({ handle: () => handleRef.current, layer: aim.set, fullscreen: setFullscreen, toggleSidebar }), [aim, setFullscreen, toggleSidebar]);
+  const dispatch = useMemo(() => createDispatcher({ handle: () => handleRef.current, layer: aim.set, fullscreen: setFullscreen, toggleSidebar, selectFile }), [aim, setFullscreen, toggleSidebar, selectFile]);
   if (import.meta.env.MODE === 'e2e') (window as unknown as { __dispatch: typeof dispatch }).__dispatch = dispatch; // test hook; absent from production builds
   const reach = profile.reach[profile.view];
   useEffect(() => tracker.setReach(reach), [tracker, reach]);

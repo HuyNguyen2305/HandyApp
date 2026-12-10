@@ -25,22 +25,26 @@ const heldAndRecent = (run: Run | null, t: number) => run !== null && run.last -
 export function fistRecognizer(pair: PairState = { until: -Infinity }): Recognizer {
   const slots: Partial<Record<Side, Slot>> = {};
   const palmAt: Partial<Record<Side, number>> = {}; // when each hand was last an open palm
-  const palmRun: Partial<Record<Side, Run>> = {}, fistRun: Partial<Record<Side, Run>> = {};
+  const palmRun: Partial<Record<Side, Run>> = {}, fistRun: Partial<Record<Side, Run & { still: number }>> = {};
+  const closing: Partial<Record<Side, true>> = {}; // palm -> fist seen, waiting for the fist to hold still before it counts as "leave full screen"
   return {
     update(frame) {
       const events: GestureEvent[] = [], owns: Side[] = [], t = frame.time / 1000;
       for (const side of ['left', 'right'] as const) {
         const h = frame.hands.find((x) => x.side === side);
         if (!h) { if (slots[side] && t - slots[side]!.lastSeen > LOSS_GRACE_S) delete slots[side]; continue; } // a short dropout keeps the hold
-        if (isPalm(h.fingers)) {
-          palmAt[side] = t;
-          palmRun[side] = extend(palmRun[side] ?? null, t);
-          if (heldAndRecent(fistRun[side] ?? null, t)) { events.push({ type: 'fullscreen', on: true }); delete fistRun[side]; } // a fist, then an open palm
-        } else if (isFist(h.fingers)) {
-          fistRun[side] = extend(fistRun[side] ?? null, t);
-          if (heldAndRecent(palmRun[side] ?? null, t)) { events.push({ type: 'fullscreen', on: false }); delete palmRun[side]; } // a palm, then a fist
+        if (!isFist(h.fingers)) {
+          delete slots[side];
+          delete closing[side];
+          if (isPalm(h.fingers)) {
+            palmAt[side] = t;
+            palmRun[side] = extend(palmRun[side] ?? null, t);
+            // A fist that was held still, then an open palm: full screen on. A fist that was panning does not count.
+            const f = fistRun[side];
+            if (f && f.still >= POSE_HOLD_S && heldAndRecent(f, t)) { events.push({ type: 'fullscreen', on: true }); delete fistRun[side]; }
+          }
+          continue;
         }
-        if (!isFist(h.fingers)) { delete slots[side]; continue; }
         owns.push(side);
         const at = h.landmarks[0];
         const s = slots[side] ??= {
@@ -50,6 +54,13 @@ export function fistRecognizer(pair: PairState = { until: -Infinity }): Recogniz
         s.lastSeen = t;
         const moved = far(at, s.stillRef, FIST_STILL_RADIUS);
         if (moved) { s.stillRef = copy(at); s.stillSince = t; if (!s.armed) { s.armed = true; s.ref = copy(at); } }
+        fistRun[side] = { ...extend(fistRun[side] ?? null, t), still: t - s.stillSince };
+        // A palm, then a fist that holds still: full screen off. Grabbing the content right away (moving) is a pan instead.
+        if (!closing[side] && heldAndRecent(palmRun[side] ?? null, t)) { closing[side] = true; delete palmRun[side]; }
+        if (closing[side]) {
+          if (moved) delete closing[side];
+          else if (t - s.stillSince >= POSE_HOLD_S) { events.push({ type: 'fullscreen', on: false }); delete closing[side]; }
+        }
         // Measured from the last pan, so slow movement adds up and a trembling hand does not pan.
         if (s.armed && far(at, s.ref, FIST_MOVE)) {
           events.push({ type: 'pan', dx: at.x - s.ref.x, dy: at.y - s.ref.y });

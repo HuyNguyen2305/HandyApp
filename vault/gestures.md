@@ -35,14 +35,14 @@ Open questions (to settle before the step 5 design): see progress.md.
 | 4 | Pinch held still 3 s | sends a `contextmenu` event (no menu yet) |
 | 5 | Pinch, hold, move | scrubs: item index moves by dx x count (not when it started on a button) |
 | 6 | Index + middle out, move up/down over the file bar | scrolls the file bar |
-| 7 | Open palm, fast sideways stroke | left = previous, right = next |
+| 7 | Open palm, fast sideways stroke | left = previous file, right = next file (stays at either end) |
 | 8 | Open palm, fast up/down stroke | scroll up / down |
-| 9 | Fist held 0.3 s, then open palm within 0.5 s | full screen on (or window-filling fallback) |
-| 10 | Open palm held 0.3 s, then fist within 0.5 s | full screen off |
+| 9 | Fist held still 0.3 s, then open palm within 0.5 s | full screen on (or window-filling fallback); a panning fist that opens is not this |
+| 10 | Open palm held 0.3 s, then a fist that stays still 0.3 s | full screen off; a fist that moves right away is a pan (grab) |
 | 11-12 | Index + middle spread / close | zoom in / out |
 | 13 | Fist, move | content follows the hand (pan) |
 | 14 | Fist still 2 s | play / pause |
-| 15 | Thumb up, quick | confirm (presses what you pointed at, or the dialog's main button) |
+| 15 | Thumb up, quick | confirm: presses what the hand rested on (0.3 s) in the last 3 s, else the open dialog's default button (Done, Open) |
 | 16 | Thumb up / down held | volume +/- 0.05 every 0.25 s |
 | 17 | Thumb up, swipe right 0.2 within 1 s | toggles the file bar |
 | both 1 | Two fists apart / together | zoom in / out |

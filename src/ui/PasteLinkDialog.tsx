@@ -21,7 +21,7 @@ export function PasteLinkDialog({ onAdd, onClose }: Props) {
         {error && <span role="alert" style={{ color: 'var(--muted)', fontSize: 14 }}>That isn't a YouTube, Vimeo or .mp4 link.</span>}
         <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
           <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn btn-primary">Open</button>
+          <button type="submit" className="btn btn-primary" data-gesture-default>Open</button>
         </div>
       </form>
     </dialog>

@@ -61,7 +61,7 @@ export function SettingsPanel({ profile, onChange, onClose, tracker }: Props) {
           <input ref={picker} type="file" accept="application/json" hidden onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} />
         </div>
         {error && <span role="alert" style={{ color: 'var(--muted)', fontSize: 14 }}>{error}</span>}
-        <button className="btn btn-primary" style={{ alignSelf: 'flex-end' }} onClick={onClose}>Done</button>
+        <button className="btn btn-primary" data-gesture-default style={{ alignSelf: 'flex-end' }} onClick={onClose}>Done</button>
       </div>
     </dialog>
   );
