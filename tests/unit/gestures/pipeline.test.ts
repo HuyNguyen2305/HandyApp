@@ -3,7 +3,7 @@ import { createHandModel } from '../../../src/hands/hand-model';
 import { createGestureEngine } from '../../../src/gestures/engine';
 import type { GestureEvent } from '../../../src/gestures/types';
 import type { Landmark } from '../../../src/hands/types';
-import { fist, hand, openPalm, pinch, point, thumbUp } from '../hands/synthetic';
+import { bloom, fist, hand, openPalm, pinch, point, thumbUp } from '../hands/synthetic';
 
 // The whole chain the app runs: MediaPipe-shaped hands -> hand model (mirror, smoothing) -> describer (finger debounce) -> engine.
 // The recognizer tests skip the smoothing and the debounce; these do not, so timing problems between them fail here.
@@ -118,6 +118,7 @@ describe('every gesture works again and again, at a normal pace', () => {
   it('three quick thumbs up, 0.8 s apart, are three confirms', () => {
     const ev = chain(30, (t) => (t < 600 ? fist() : cycle(t - 600, 800) < 300 ? thumbUp() : fist()), 600 + 2400);
     expect(count(ev, 'confirm')).toBe(3);
+    expect(count(ev, 'zoom')).toBe(0);
   });
   it('swipes every 0.5 s, with a quick hand coming back, are all "next" and never "previous"', () => {
     const x = (t: number) => { const c = cycle(t, 500); return c < 150 ? ramp(c, 0, 150, 0.3, 0.7) : ramp(c, 200, 450, 0.7, 0.3); };
@@ -141,10 +142,10 @@ describe('every gesture works again and again, at a normal pace', () => {
 
 
 // The user, 2026-12-10: "the two-finger expand and contract motions become one smooth expand and contract to adjust the zoom".
+const product = (ev: GestureEvent[]) => ev.reduce((p, e) => (e.type === 'zoom' ? p * e.factor : p), 1);
 describe('zoom follows the hand smoothly, both ways', () => {
-  const product = (ev: GestureEvent[]) => ev.reduce((p, e) => (e.type === 'zoom' ? p * e.factor : p), 1);
-  it('spreading and then closing thumb and index in one motion zooms in and back out, in small steps', () => {
-    const ev = chain(30, (t) => thumbIndex(t < 1600 ? ramp(t, 1000, 1300, 0.7, 1.6) : ramp(t, 1600, 1900, 1.6, 0.7)), 2600);
+  it('opening and then closing thumb, index and middle in one motion zooms in and back out, in small steps', () => {
+    const ev = chain(30, (t) => bloom(t < 1600 ? ramp(t, 1000, 1300, 0.2, 1) : ramp(t, 1600, 1900, 1, 0.2)), 2600);
     const z = zooms(ev);
     expect(z.indexOf('out')).toBeGreaterThan(z.lastIndexOf('in')); // in first, then out
     expect(z.filter((x) => x === 'in').length).toBeGreaterThanOrEqual(4); // many small steps, not one jump
@@ -152,12 +153,19 @@ describe('zoom follows the hand smoothly, both ways', () => {
     expect(product(ev)).toBeGreaterThan(0.85); // back about where it started
     expect(product(ev)).toBeLessThan(1.15);
   });
-  it('a still, trembling thumb and index do not keep zooming after a zoom', () => {
+  it('a still, trembling hand does not keep zooming after a zoom', () => {
     const shake = (lm: Landmark[], t: number) => lm.map((p, i) => ({ ...p, x: p.x + 0.004 * Math.sin(t * 0.07 + i), y: p.y + 0.004 * Math.cos(t * 0.05 + i * 2) }));
-    const ev = chain(30, (t) => shake(thumbIndex(ramp(t, 1000, 1300, 0.7, 1.6)), t), 3000);
+    const ev = chain(30, (t) => shake(bloom(ramp(t, 1000, 1300, 0.2, 1)), t), 3000);
     const late = ev.slice(ev.findIndex((e) => e.type === 'zoom')).filter((e) => e.type === 'zoom').length;
-    const lateAfter = chain(30, (t) => shake(thumbIndex(ramp(t, 1000, 1300, 0.7, 1.6)), t), 1800).filter((e) => e.type === 'zoom').length;
+    const lateAfter = chain(30, (t) => shake(bloom(ramp(t, 1000, 1300, 0.2, 1)), t), 1800).filter((e) => e.type === 'zoom').length;
     expect(late - lateAfter).toBeLessThanOrEqual(1); // nothing (or one step) between 1.8 s and 3 s
+  });
+  // The user, 2026-12-10: "zoom in does not effectively work". With thumb and index, tips this close were a pinch, so opening from
+  // there was letting go of it. Three tips touching are not a pinch.
+  it('a zoom in can start with the three fingertips touching', () => {
+    const ev = chain(30, (t) => bloom(ramp(t, 1000, 1400, 0, 1)), 2200);
+    expect(product(ev)).toBeGreaterThan(2);
+    expect(types(ev)).not.toContain('drag');
   });
   it('two fists moving apart and back together zoom in and back out', () => {
     const ev = chain(30, (t) => { const half = t < 1600 ? ramp(t, 1000, 1300, 0.1, 0.25) : ramp(t, 1600, 1900, 0.25, 0.1); return [fist({ x: 0.5 - half }), fist({ x: 0.5 + half })]; }, 2600);
@@ -190,16 +198,16 @@ describe('review: real-time gestures do not misfire', () => {
     const ev = chain(30, (t) => openPalm(t < 1000 ? { x: ramp(t, 600, 800, 0.3, 0.7) } : { x: 0.7, y: ramp(t, 1000, 1200, 0.7, 1.1) }), 2000);
     expect(ev.filter((e) => e.type === 'swipe').map((e) => (e as { dir: string }).dir)).toEqual(['right']);
   });
-  it('thumb and index held in the zoom shape with some wobble stop zooming', () => {
-    const gap = (t: number) => (t < 1300 ? ramp(t, 1000, 1300, 0.7, 1.6) : 1.6 + 0.1 * Math.sin(t / 40));
-    const zoomTimes = chain(30, (t) => thumbIndex(gap(t)), 2500).filter((e) => e.type === 'zoom').length;
-    const zoomTimesShort = chain(30, (t) => thumbIndex(gap(t)), 1900).filter((e) => e.type === 'zoom').length;
+  it('three fingers held in the zoom shape with some wobble stop zooming', () => {
+    const open = (t: number) => (t < 1300 ? ramp(t, 1000, 1300, 0.2, 0.9) : 0.9 + 0.06 * Math.sin(t / 40));
+    const zoomTimes = chain(30, (t) => bloom(open(t)), 2500).filter((e) => e.type === 'zoom').length;
+    const zoomTimesShort = chain(30, (t) => bloom(open(t)), 1900).filter((e) => e.type === 'zoom').length;
     expect(zoomTimes - zoomTimesShort).toBe(0); // no zoom from the wobble between 1.9 s and 2.5 s
   });
 });
 
-// The user, 2026-12-10: thumb and index zoom; a pinch (touching) and moving drags; the V shape only scrolls.
-describe('thumb and index zoom next to pointing, dragging and scrolling', () => {
+// The user, 2026-12-10: three fingers zoom; thumb and index touching and moving drags; the V shape only scrolls.
+describe('three-finger zoom next to pointing, dragging, scrolling and the fist', () => {
   it('an L-shaped hand (thumb out) pointing around while it moves and turns keeps pointing and does not zoom', () => {
     const model = createHandModel(), describer = createDescriber(), engine = createGestureEngine();
     let pointers = 0, zooms = 0;
@@ -216,9 +224,25 @@ describe('thumb and index zoom next to pointing, dragging and scrolling', () => 
     const at = firstAt(30, (t) => (t < 1300 ? thumbIndex(ramp(t, 1000, 1200, 1.2, 0.05)) : thumbIndex(0.05, { x: ramp(t, 1300, 1700, 0.5, 0.7) })), 'drag', 2000);
     expect(at).not.toBeNull();
     expect(at! - 1300).toBeLessThanOrEqual(100);
-    // closing onto the index is a zoom out until the tips touch (the known cost); keep it from growing
+    // with the thumb and index zoom this zoomed out 0.66-0.76x before the drag; thumb and index alone no longer zoom
     const ev = chain(30, (t) => (t < 1300 ? thumbIndex(ramp(t, 1000, 1200, 1.2, 0.05)) : thumbIndex(0.05, { x: ramp(t, 1300, 1700, 0.5, 0.7) })), 2000);
-    expect(ev.reduce((p, e) => (e.type === 'zoom' ? p * e.factor : p), 1)).toBeGreaterThanOrEqual(0.6);
+    expect(zooms(ev)).toEqual([]);
+  });
+  // A real pinch often has the middle finger resting just behind the index: that is still two fingers, a drag, not three tips.
+  it('a pinch with the middle finger resting near the index still drags, and does not zoom', () => {
+    const near = (at: { x?: number }) => { const lm = thumbIndex(0.05, at), s = 0.2, w = lm[0]; return lm.map((p, i) => (i === 10 ? { ...p, x: w.x - 0.25 * s, y: w.y - 1.4 * s } : i === 11 ? { ...p, x: w.x - 0.32 * s, y: w.y - 1.65 * s } : i === 12 ? { ...p, x: w.x - 0.36 * s, y: w.y - 1.8 * s } : p)); };
+    const ev = chain(30, (t) => (t < 1000 ? point() : near({ x: ramp(t, 1300, 1700, 0.5, 0.7) })), 2000);
+    expect(types(ev)).toContain('drag');
+    expect(zooms(ev)).toEqual([]);
+  });
+  // A fist reads like three fingertips together (the thumb lies on the index and middle): changing to and from it must not zoom.
+  it.each([
+    ['an open hand closing into a fist (a grab)', (t: number) => (t < 1000 ? openPalm() : t < 1150 ? lerp(openPalm(), fist(), (t - 1000) / 150) : fist())],
+    ['a fist opening into an open hand', (t: number) => (t < 1000 ? fist() : t < 1150 ? lerp(fist(), openPalm(), (t - 1000) / 150) : openPalm())],
+    ['a fist turning into a thumbs up and back', (t: number) => (t < 1000 ? fist() : t < 1100 ? lerp(fist(), thumbUp(), (t - 1000) / 100) : t < 1400 ? thumbUp() : t < 1500 ? lerp(thumbUp(), fist(), (t - 1400) / 100) : fist())],
+    ['a fist drifting slowly (panning)', (t: number) => fist({ x: ramp(t, 500, 2000, 0.4, 0.6), y: ramp(t, 500, 2000, 0.6, 0.65) })],
+  ])('%s does not zoom', (_, pose) => {
+    expect(zooms(chain(30, pose, 2500))).toEqual([]);
   });
   it.each([0.55, 0.65, 0.75])('letting go of a drag in two moves (open to %s palm lengths, stop, open fully) is not a zoom in', (mid) => {
     const ev = chain(30, (t) => (t < 1000 ? thumbIndex(0.05, { x: ramp(t, 400, 900, 0.5, 0.7) })

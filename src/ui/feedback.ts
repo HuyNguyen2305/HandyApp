@@ -1,3 +1,4 @@
+import { threeTips } from '../gestures/spread';
 import { PINCH_ON } from '../gestures/thresholds';
 import type { GestureEvent } from '../gestures/types';
 import type { HandState } from '../hands/types';
@@ -24,10 +25,10 @@ export function poseOf(h: HandState): string {
   const f = h.fingers, up = (n: keyof typeof f) => f[n] === 'extended';
   const fourUp = up('index') && up('middle') && up('ring') && up('pinky');
   const fourDown = !up('index') && !up('middle') && !up('ring') && !up('pinky');
-  if ((up('thumb') || up('index')) && h.pinch < PINCH_ON) return 'Pinch';
+  if ((up('thumb') || up('index')) && h.pinch < PINCH_ON) return threeTips(h) ? 'Three fingers' : 'Pinch';
   if (fourUp) return 'Open hand';
   if (fourDown) return up('thumb') ? 'Thumb' : 'Fist';
-  if (up('index') && up('middle') && !up('ring') && !up('pinky')) return 'Two fingers';
-  if (up('index') && !up('middle') && !up('ring') && !up('pinky')) return up('thumb') ? 'Thumb + index' : 'Pointing'; // thumb + index apart: the zoom shape
+  if (up('index') && up('middle') && !up('ring') && !up('pinky')) return up('thumb') ? 'Three fingers' : 'Two fingers'; // three: the zoom shape, open
+  if (up('index') && !up('middle') && !up('ring') && !up('pinky')) return 'Pointing';
   return 'Hand';
 }

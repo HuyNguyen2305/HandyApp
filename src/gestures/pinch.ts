@@ -1,4 +1,5 @@
 import type { HandState } from '../hands/types';
+import { threeTips } from './spread';
 import { DRAG_START, LOSS_GRACE_S, PINCH_OFF, PINCH_ON } from './thresholds';
 import type { GestureEvent, Recognizer, Side } from './types';
 
@@ -16,8 +17,8 @@ const fresh = (): Slot => ({ down: false, startT: 0, lostAt: null, offSince: nul
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const mid = (h: HandState): Pt => ({ x: clamp((h.landmarks[4].x + h.landmarks[8].x) / 2), y: clamp((h.landmarks[4].y + h.landmarks[8].y) / 2) });
 const wristOf = (h: HandState): Pt => ({ x: h.landmarks[0].x, y: h.landmarks[0].y });
-// A fist also brings the thumb tip close to the index tip; a real pinch keeps the thumb or the index out.
-const pinchShape = (h: HandState) => h.fingers.thumb === 'extended' || h.fingers.index === 'extended';
+// A fist also brings the thumb tip close to the index tip; a real pinch keeps the thumb or the index out. Three tips touching is the zoom.
+const pinchShape = (h: HandState) => (h.fingers.thumb === 'extended' || h.fingers.index === 'extended') && !threeTips(h);
 
 export function pinchRecognizer(): Recognizer {
   const slots: Record<Side, Slot> = { left: fresh(), right: fresh() };

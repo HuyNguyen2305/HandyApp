@@ -1,6 +1,6 @@
 import { labelFor, poseOf } from '../../../src/ui/feedback';
 import type { Landmark } from '../../../src/hands/types';
-import { fist, hand, openPalm, pinch, point, thumbUp } from '../hands/synthetic';
+import { bloom, fist, hand, openPalm, pinch, point, thumbUp } from '../hands/synthetic';
 import { frames } from '../gestures/frames';
 
 it('names each recognised gesture the way the gesture list does, and says nothing for pointer moves', () => {
@@ -25,7 +25,9 @@ it('names the hand shape the camera sees', () => {
   expect(shape(fist())).toBe('Fist');
   expect(shape(point())).toBe('Pointing');
   expect(shape(pinch(0))).toBe('Pinch');
-  expect(shape(pinch(1))).toBe('Thumb + index'); // the zoom shape (and an L-shaped point)
+  expect(shape(pinch(1))).toBe('Pointing'); // an L-shaped point: thumb and index alone no longer zoom
+  expect(shape(bloom(1))).toBe('Three fingers'); // the zoom shape, open
+  expect(shape(bloom(0.3))).toBe('Three fingers'); // opening: thumb and index still close, but the middle goes with them, so not a pinch
   expect(shape(thumbUp())).toBe('Thumb');
   expect(shape(hand({ thumb: 'curled', fingers: { index: 'extended', middle: 'extended', ring: 'curled', pinky: 'curled' } }))).toBe('Two fingers');
 });
