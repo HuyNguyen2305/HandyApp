@@ -308,6 +308,39 @@ test('pdf: zooming in makes the page bigger than the pane', async ({ page }) => 
   await expect.poll(width).toBeGreaterThan(before * 1.8);
 });
 
+// The user, 2026-12-10: two fingers adjust the zoom smoothly, so a viewer gets about 30 small zoom steps a second.
+test('pdf: a smooth zoom (many quick small steps) grows the page at once and never blanks it', async ({ page }) => {
+  await open(page, 'sample.pdf');
+  const host = page.getByTestId('viewer-host');
+  await expect(host.locator('canvas')).toHaveCount(1);
+  // How much of the page is ink (dark pixels): a cleared or half-drawn page shows only its white background.
+  const ink = () => page.evaluate(() => {
+    const c = document.querySelector('[data-testid="viewer-host"] canvas') as HTMLCanvasElement, small = document.createElement('canvas');
+    small.width = small.height = 64;
+    const g = small.getContext('2d')!; g.drawImage(c, 0, 0, 64, 64);
+    const d = g.getImageData(0, 0, 64, 64).data; let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && d[i] < 160) n++;
+    return n;
+  });
+  await expect.poll(ink).toBeGreaterThan(0); // the first render is on screen
+  const steps = await page.evaluate(async () => {
+    const shown = () => document.querySelector('[data-testid="viewer-host"] canvas') as HTMLCanvasElement;
+    const inkOf = (c: HTMLCanvasElement) => { const s = document.createElement('canvas'); s.width = s.height = 64; const g = s.getContext('2d')!; g.drawImage(c, 0, 0, 64, 64); const d = g.getImageData(0, 0, 64, 64).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && d[i] < 160) n++; return n; };
+    const before = shown().getBoundingClientRect().width, out: { grew: number; ink: number }[] = [];
+    for (let i = 0; i < 20; i++) {
+      (window as any).__handle.zoom(1.03);
+      await new Promise((r) => requestAnimationFrame(r));
+      const c = shown();
+      out.push({ grew: c.getBoundingClientRect().width / before, ink: inkOf(c) });
+    }
+    return out;
+  });
+  steps.forEach((s, i) => expect(s.grew).toBeCloseTo(1.03 ** (i + 1), 1)); // follows every step at once
+  expect(steps.map((s) => s.ink > 0)).toEqual(steps.map(() => true)); // the page never goes blank
+  await expect.poll(ink).toBeGreaterThan(0); // the sharp render after the zoom is on screen too
+  await expect(host.locator('canvas')).toHaveCount(1);
+});
+
 test('image: zooming in grows the picture and its left edge stays reachable', async ({ page }) => {
   await open(page, 'sample.png');
   const img = page.locator('[data-testid="viewer-host"] img');
