@@ -117,3 +117,14 @@ test('video link: YouTube error 101/150 offers Open on YouTube', async ({ page }
   await expect(host).toContainText("This video can't be played outside its site");
   await expect(host.getByRole('link', { name: 'Open on YouTube' })).toHaveAttribute('href', 'https://youtu.be/abc123XYZ_-');
 });
+
+test('settings: Projector choice persists across a reload', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Projector' }).click();
+  await expect(page.getByRole('button', { name: 'Projector' })).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(200); // let the IndexedDB write finish
+  await page.reload();
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.getByRole('button', { name: 'Projector' })).toHaveAttribute('aria-pressed', 'true');
+});

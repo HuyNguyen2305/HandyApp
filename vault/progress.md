@@ -40,7 +40,7 @@ Read this first in every session. It says which step we are on, what to do next 
 - [x] **Step 6: Video links.**
   - Files: `src/session/video-link.ts` (`parseVideoLink`), `src/viewers/video-link.ts`, `src/ui/PasteLinkDialog.tsx`.
   - Done-test: these all resolve to the same YouTube id: `youtu.be/ID?t=42` (with `startSeconds: 42`), `watch?v=ID&list=…`, `m.youtube.com` and `/shorts/ID`. A Vimeo URL gives a Vimeo id, a `.mp4` URL is direct, and junk gives `null`. YouTube errors 101/150 show "This video can't be played outside its site" with an "Open on YouTube" link.
-- [ ] **Step 7: Settings panel and profile.**
+- [x] **Step 7: Settings panel and profile.**
   - Files: `src/settings/profile.ts`, `src/ui/SettingsPanel.tsx`.
   - Done-test: the defaults are right. Save→load and export→import round-trip. Importing `{version:2}` or bad JSON throws and leaves the stored profile unchanged. The Desktop/Projector buttons set `aria-pressed`.
 - [ ] **Phase 1 wrap-up.**
@@ -79,6 +79,7 @@ Read this first in every session. It says which step we are on, what to do next 
 
 ## Log
 
+- **2026-12-10 (Step 7):** `settings/profile.ts` (idb, validated import) and `SettingsPanel` (view toggle, camera list loaded when the panel opens, export/import). App loads the profile at start and saves `sidebarOpen` and `view` changes. Settings opens only from the start screen. `view` is stored but changes nothing yet. 31 unit and 16 e2e tests pass.
 - **2026-12-10 (Step 6):** `parseVideoLink`, video-link viewer (YouTube IFrame API, `@vimeo/player`, direct `<video>`; next/prev = ±10 s), `PasteLinkDialog`, sidebar and start-screen entry points on `step-4-viewers`. The YouTube error e2e uses a faked `iframe_api`; real YouTube and Vimeo playback were not tested. `t=1m30s` style start times are not parsed. 24 unit and 15 e2e tests pass. Review after Step 7.
 - **2026-12-10 (Step 5):** code (Shiki, `fn n / N` jumps via keyword scan), text/markdown (paged by screen height, markdown shown as plain text), EPUB (jszip, sandboxed iframe, no book images/CSS) on `step-4-viewers`; fixtures sample.rs, sample.md, sample.epub added; lint, unit and 12 e2e tests pass. ponytail-review not yet run.
 - **2026-12-09 (review fixes):** fixed the 11 review findings on `step-4-viewers`: store sniffs unknown files (so `add` is async), PDF refits on resize/full screen, folder notice, per-mount viewer slot (fixes a switch race), lazy pdf.js, self-hosted fonts, keyboard is Left/Right only, untracked tsbuildinfo and obsidian workspace, dropped two unused deps and Welcome.md. 16 unit and 9 e2e tests pass.

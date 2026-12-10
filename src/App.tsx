@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { StartScreen } from './ui/StartScreen';
 import { Sidebar } from './ui/Sidebar';
 import { Footer } from './ui/Footer';
+import { SettingsPanel } from './ui/SettingsPanel';
+import { defaultProfile, loadProfile, saveProfile, type Profile } from './settings/profile';
 import { PasteLinkDialog } from './ui/PasteLinkDialog';
 import { ViewerHost } from './ui/ViewerHost';
 import { useKeyboard } from './ui/useKeyboard';
@@ -16,7 +18,11 @@ const snapshot = () => store.items();
 export function App() {
   const items = useSyncExternalStore(subscribe, snapshot);
   const selected = useSyncExternalStore(subscribe, () => store.selected());
-  const [collapsed, setCollapsed] = useState(false);
+  const [profile, setProfile] = useState<Profile>(defaultProfile);
+  const [settings, setSettings] = useState(false);
+  const collapsed = !profile.sidebarOpen;
+  const update = useCallback((p: Profile) => { setProfile(p); void saveProfile(p).catch(() => {}); }, []);
+  useEffect(() => { void loadProfile().then(setProfile).catch(() => {}); }, []);
   const [fs, setFs] = useState(false);
   const [, tick] = useState(0);
   const host = useRef<HTMLDivElement>(null);
@@ -45,14 +51,15 @@ export function App() {
   useKeyboard(handle, toggleFullscreen);
 
   const dialog = pasting && <PasteLinkDialog onAdd={(l) => { store.addLink(l); setPasting(false); }} onClose={() => setPasting(false)} />;
+  const panel = settings && <SettingsPanel profile={profile} onChange={update} onClose={() => setSettings(false)} />;
   const toast = notice && (
     <div role="status" style={{ position: 'fixed', top: 16, left: '50%', transform: 'translateX(-50%)', background: 'var(--surface-2)', border: '1px solid var(--border-strong)', borderRadius: 'var(--radius)', padding: '12px 16px', fontSize: 14, zIndex: 10 }}>{notice}</div>
   );
   if (!selected) {
-    return <>{toast}{dialog}<StartScreen onOpenFiles={openFiles} onPasteLink={() => setPasting(true)} onOpenSettings={() => {}} /></>;
+    return <>{toast}{dialog}{panel}<StartScreen onOpenFiles={openFiles} onPasteLink={() => setPasting(true)} onOpenSettings={() => setSettings(true)} /></>;
   }
   return (
-    <>{toast}{dialog}
+    <>{toast}{dialog}{panel}
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
         {!fs && (
@@ -60,7 +67,7 @@ export function App() {
             items={items}
             selectedId={selected.id}
             collapsed={collapsed}
-            onToggle={() => setCollapsed((c) => !c)}
+            onToggle={() => update({ ...profile, sidebarOpen: collapsed })}
             onSelect={store.select}
             onRemove={store.remove}
             onAddFiles={openFiles}
