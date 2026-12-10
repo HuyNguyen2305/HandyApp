@@ -4,7 +4,7 @@ import type { GestureEvent, Recognizer, Side } from './types';
 
 type Pt = { x: number; y: number };
 type Slot = {
-  mode: 'idle' | 'down' | 'wait'; // wait = released, may still become a double pinch
+  mode: 'idle' | 'down' | 'wait'; // wait = released and clicked; a second pinch soon and near is an open (a double click)
   startT: number; releasedAt: number; lostAt: number | null;
   start: Pt; at: Pt; // the pinch point (between thumb and index tips): where the hand points
   wrist0: Pt; wrist: Pt; // the wrist: what a drag measures, because fingers closing into a pinch move the pinch point but not the wrist
@@ -41,6 +41,7 @@ export function pinchRecognizer(): Recognizer {
         dragEnd();
         if (s.dragging || s.fired) return lose();
         s.mode = 'wait'; s.releasedAt = t;
+        ev.push({ type: 'choose', hand: side, x: s.start.x, y: s.start.y }); // at once, like a mouse click: no waiting for a second pinch
         ev.push({ type: 'pointer', hand: side, x: s.start.x, y: s.start.y });
         return true;
       }
@@ -56,14 +57,10 @@ export function pinchRecognizer(): Recognizer {
       return true;
     }
     if (s.mode === 'wait') {
-      if (t - s.releasedAt > DOUBLE_PINCH_S) {
-        ev.push({ type: 'choose', hand: side, x: s.start.x, y: s.start.y });
-        return lose();
-      }
+      if (t - s.releasedAt > DOUBLE_PINCH_S) return lose();
       if (h && pinchShape(h) && h.pinch < PINCH_ON) {
         const near = Math.hypot(pos.x - s.start.x, pos.y - s.start.y) <= DOUBLE_PINCH_RADIUS;
-        if (!near) ev.push({ type: 'choose', hand: side, x: s.start.x, y: s.start.y }); // too far to be a double: the first press is a choose, this one starts fresh
-        else ev.push({ type: 'open', hand: side, x: pos.x, y: pos.y });
+        if (near) ev.push({ type: 'open', hand: side, x: pos.x, y: pos.y }); // too far to be a double: this press starts fresh
         ev.push({ type: 'pointer', hand: side, x: pos.x, y: pos.y });
         press(near);
         return true;

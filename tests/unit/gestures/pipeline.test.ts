@@ -3,7 +3,7 @@ import { createHandModel } from '../../../src/hands/hand-model';
 import { createGestureEngine } from '../../../src/gestures/engine';
 import type { GestureEvent } from '../../../src/gestures/types';
 import type { Landmark } from '../../../src/hands/types';
-import { fist, hand, openPalm, pinch, point } from '../hands/synthetic';
+import { fist, hand, openPalm, pinch, point, thumbUp } from '../hands/synthetic';
 
 // The whole chain the app runs: MediaPipe-shaped hands -> hand model (mirror, smoothing) -> describer (finger debounce) -> engine.
 // The recognizer tests skip the smoothing and the debounce; these do not, so timing problems between them fail here.
@@ -17,6 +17,15 @@ function chain(fps: number, pose: (t: number) => Landmark[] | Landmark[][] | nul
   }
   return out.filter((e) => e.type !== 'pointer' && e.type !== 'pointer-lost');
 }
+// When (ms) the first event of a type comes out of the chain, or null.
+function firstAt(fps: number, pose: (t: number) => Landmark[], type: GestureEvent['type'], until: number): number | null {
+  const model = createHandModel(), describer = createDescriber(), engine = createGestureEngine();
+  for (let t = 0; t <= until; t += 1000 / fps) {
+    const raw = [{ label: 'Left' as const, score: 0.9, landmarks: pose(t).map((q) => ({ ...q, x: 1 - q.x })) }];
+    if (engine.update(describer.describe(model.update(raw, t, 0), t)).some((e) => e.type === type)) return t;
+  }
+  return null;
+}
 // Moves from a to b between from and to (ms), and stays.
 const ramp = (t: number, from: number, to: number, a: number, b: number) => a + (b - a) * Math.min(1, Math.max(0, (t - from) / (to - from)));
 // Index and middle out; `gap` 0.4 is relaxed, 0.9 spread.
@@ -26,7 +35,7 @@ const twoFingers = (gap: number): Landmark[] => {
   return lm;
 };
 const zooms = (ev: GestureEvent[]) => ev.flatMap((e) => (e.type === 'zoom' ? [e.factor > 1 ? 'in' : 'out'] : []));
-const screens = (ev: GestureEvent[]) => ev.flatMap((e) => (e.type === 'fullscreen' ? [e.on ? 'on' : 'off'] : []));
+const screens = (ev: GestureEvent[]) => ev.flatMap((e) => (e.type === 'fullscreen' ? [e.on === 'toggle' ? 'toggle' : e.on ? 'on' : 'off'] : []));
 const types = (ev: GestureEvent[]) => ev.map((e) => e.type);
 
 it.each([30, 20])('a normal swipe at %i frames per second is recognised through the whole chain', (fps) => {
@@ -109,7 +118,7 @@ describe('the hand relaxing after a gesture is not read as the opposite gesture'
   });
   it('fist to palm turns full screen on; closing the hand again later does not turn it off', () => {
     const ev = chain(30, (t) => (t < 500 ? fist() : t < 2000 ? openPalm() : fist()), 3200);
-    expect(screens(ev)).toEqual(['on']);
+    expect(screens(ev)).toEqual(['toggle']);
   });
   it('palm to fist turns full screen off; opening the hand again later does not turn it on', () => {
     const ev = chain(30, (t) => (t < 1000 ? openPalm() : t < 3000 ? fist() : openPalm()), 3600);
@@ -117,6 +126,56 @@ describe('the hand relaxing after a gesture is not read as the opposite gesture'
   });
   it('after full screen on, lowering the hand and then palm to fist turns it off', () => {
     const ev = chain(30, (t) => (t < 500 ? fist() : t < 1000 ? openPalm() : t < 1500 ? null : t < 2200 ? openPalm() : fist()), 3200);
-    expect(screens(ev)).toEqual(['on', 'off']);
+    expect(screens(ev)).toEqual(['toggle', 'off']);
+  });
+});
+
+// The user, 2026-12-10: "it only works the first time; I want it in real time with no delay". A person repeats a gesture at
+// their own pace; every repeat must work, as soon as it is made.
+describe('every gesture works again and again, at a normal pace', () => {
+  const count = (ev: GestureEvent[], type: GestureEvent['type']) => ev.filter((e) => e.type === type).length;
+  const cycle = (t: number, ms: number) => t % ms;
+  it('three quick swipes to the right (one every 0.7 s, the hand going back slower) turn three pages', () => {
+    const x = (t: number) => { const c = cycle(t, 700); return c < 200 ? ramp(c, 0, 200, 0.3, 0.7) : ramp(c, 250, 650, 0.7, 0.3); };
+    const ev = chain(30, (t) => openPalm({ x: t < 600 ? 0.3 : x(t - 600) }), 600 + 2100 - 1);
+    expect(ev.filter((e) => e.type === 'swipe').map((e) => (e as { dir: string }).dir)).toEqual(['right', 'right', 'right']);
+  });
+  it('three pinch taps, 0.6 s apart, are three clicks', () => {
+    const ev = chain(30, (t) => (t < 600 ? point() : cycle(t - 600, 600) < 150 ? pinch(0) : pinch(1)), 600 + 1800);
+    expect(count(ev, 'choose')).toBe(3);
+  });
+  it('three quick thumbs up, 0.8 s apart, are three confirms', () => {
+    const ev = chain(30, (t) => (t < 600 ? fist() : cycle(t - 600, 800) < 300 ? thumbUp() : fist()), 600 + 2400);
+    expect(count(ev, 'confirm')).toBe(3);
+  });
+  it('swipes every 0.5 s, with a quick hand coming back, are all "next" and never "previous"', () => {
+    const x = (t: number) => { const c = cycle(t, 500); return c < 150 ? ramp(c, 0, 150, 0.3, 0.7) : ramp(c, 200, 450, 0.7, 0.3); };
+    const ev = chain(30, (t) => openPalm({ x: t < 600 ? 0.3 : x(t - 600) }), 600 + 1500 - 1);
+    expect(ev.filter((e) => e.type === 'swipe').map((e) => (e as { dir: string }).dir)).toEqual(['right', 'right', 'right']);
+  });
+  it('a fast hand coming straight back after a swipe is not a swipe the other way', () => {
+    const ev = chain(30, (t) => openPalm({ x: t < 600 ? 0.3 : t < 1000 ? ramp(t, 600, 800, 0.3, 0.7) : ramp(t, 1000, 1200, 0.7, 0.3) }), 2000);
+    expect(ev.filter((e) => e.type === 'swipe').map((e) => (e as { dir: string }).dir)).toEqual(['right']);
+  });
+  it('full screen can be turned on and off again without lowering the hand (gesture 9 toggles)', () => {
+    // fist, open (on), relax to a fist, open again (off), relax, open again (on)
+    const ev = chain(30, (t) => (t < 500 ? fist() : t < 1500 ? openPalm() : t < 2500 ? fist() : t < 3500 ? openPalm() : t < 4500 ? fist() : openPalm()), 5000);
+    expect(screens(ev)).toEqual(['toggle', 'toggle', 'toggle']);
+  });
+  it('play/pause works again: fist held 2 s, open the hand, fist held 2 s', () => {
+    const ev = chain(30, (t) => (t < 2300 ? fist() : t < 2800 ? openPalm() : fist()), 5200);
+    expect(count(ev, 'playpause')).toBe(2);
+  });
+});
+
+describe('a pinch clicks as soon as the fingers part', () => {
+  it('within 0.1 s of letting go, without waiting to see whether a second pinch follows', () => {
+    const at = firstAt(30, (t) => (t < 1000 ? point() : t < 1200 ? pinch(0) : pinch(1)), 'choose', 2000);
+    expect(at).not.toBeNull();
+    expect(at! - 1200).toBeLessThanOrEqual(100);
+  });
+  it('a double pinch is a click and then an open, like a mouse double click', () => {
+    const ev = chain(30, (t) => (t < 1000 ? point() : t < 1150 ? pinch(0) : t < 1300 ? pinch(1) : t < 1450 ? pinch(0) : pinch(1)), 2500);
+    expect(types(ev)).toEqual(['choose', 'open']);
   });
 });

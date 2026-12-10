@@ -6,7 +6,8 @@ type Pt = { x: number; y: number };
 type Slot = {
   ref: Pt; // where the last pan was
   stillRef: Pt; stillSince: number; // the hold counts from when the fist last moved
-  armed: boolean; // false for a fist that just closed from a palm or let go of a pair: it neither pans nor pauses until it has moved
+  armed: boolean; // false for a fist that just closed from a palm or let go of a pair: it does not pan until it has moved
+  pausable: boolean; // false for a fist let go of by a pair, until it moves; any other still fist plays or pauses after FIST_HOLD_S
   fired: boolean; // play/pause already happened: not again until the fist opens
   lastSeen: number;
 };
@@ -41,9 +42,9 @@ export function fistRecognizer(pair: PairState = { until: -Infinity }): Recogniz
           if (isPalm(h.fingers)) {
             palmAt[side] = t;
             palmRun[side] = extend(palmRun[side] ?? null, t);
-            // A fist that was held still, then an open palm: full screen on. A fist that was panning does not count.
+            // A fist that was held still, then an open palm: full screen on or off (gesture 9 toggles). A fist that was panning does not count.
             const f = fistRun[side];
-            if (f && !f.spent && f.still >= POSE_HOLD_S && heldAndRecent(f, t)) { events.push({ type: 'fullscreen', on: true }); delete fistRun[side]; palmRun[side]!.spent = true; }
+            if (f && !f.spent && f.still >= POSE_HOLD_S && heldAndRecent(f, t)) { events.push({ type: 'fullscreen', on: 'toggle' }); delete fistRun[side]; palmRun[side]!.spent = true; }
           }
           continue;
         }
@@ -51,11 +52,11 @@ export function fistRecognizer(pair: PairState = { until: -Infinity }): Recogniz
         const at = h.landmarks[0];
         const s = slots[side] ??= {
           ref: copy(at), stillRef: copy(at), stillSince: t, fired: false, lastSeen: t,
-          armed: !(t - (palmAt[side] ?? -Infinity) <= POSE_CHANGE_S || t < pair.until),
+          armed: !(t - (palmAt[side] ?? -Infinity) <= POSE_CHANGE_S || t < pair.until), pausable: !(t < pair.until),
         };
         s.lastSeen = t;
         const moved = far(at, s.stillRef, FIST_STILL_RADIUS);
-        if (moved) { s.stillRef = copy(at); s.stillSince = t; if (!s.armed) { s.armed = true; s.ref = copy(at); } }
+        if (moved) { s.stillRef = copy(at); s.stillSince = t; s.pausable = true; if (!s.armed) { s.armed = true; s.ref = copy(at); } }
         fistRun[side] = { ...extend(fistRun[side] ?? null, t), still: t - s.stillSince };
         if (s.fired) fistRun[side]!.spent = true;
         // A palm, then a fist that holds still: full screen off. Grabbing the content right away (moving) is a pan instead.
@@ -69,7 +70,7 @@ export function fistRecognizer(pair: PairState = { until: -Infinity }): Recogniz
           events.push({ type: 'pan', dx: at.x - s.ref.x, dy: at.y - s.ref.y });
           s.ref = copy(at);
         }
-        if (!moved && s.armed && !s.fired && t - s.stillSince >= FIST_HOLD_S) { s.fired = true; events.push({ type: 'playpause' }); }
+        if (!moved && s.pausable && !s.fired && t - s.stillSince >= FIST_HOLD_S) { s.fired = true; events.push({ type: 'playpause' }); }
       }
       return { events, owns };
     },

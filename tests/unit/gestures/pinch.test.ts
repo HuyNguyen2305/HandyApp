@@ -10,23 +10,21 @@ const types = (ev: GestureEvent[]) => ev.map((e) => e.type);
 const setup = () => { const r = pinchRecognizer(), f = frames(); return { r, f, feed: (fr: Parameters<typeof r.update>[0]) => r.update(fr).events }; };
 
 describe('pinch recognizer', () => {
-  it('a single pinch becomes choose only after the double-pinch wait', () => {
+  // Changed 2026-12-10 ("real time, no delay"): the click no longer waits 0.35 s to see whether a second pinch follows.
+  it('a single pinch chooses the moment it is released, once', () => {
     const { f, feed } = setup();
     run(f, 0, 300, at(0), feed);
-    const early = run(f, 333, 600, at(1), feed); // released 0.3 s ago at most
-    expect(types(early)).not.toContain('choose');
-    const late = run(f, 633, 1000, at(1), feed);
-    expect(types(late).filter((t) => t === 'choose')).toHaveLength(1);
+    expect(types(run(f, 333, 333, at(1), feed))).toContain('choose');
+    expect(types(run(f, 366, 1000, at(1), feed))).not.toContain('choose');
   });
 
-  it('two pinches within 0.35 s make one open and no choose', () => {
+  it('two pinches within 0.35 s make a choose and then an open, like a mouse double click', () => {
     const { f, feed } = setup();
     const all = [
       ...run(f, 0, 200, at(0), feed), ...run(f, 233, 333, at(1), feed),
       ...run(f, 366, 500, at(0), feed), ...run(f, 533, 1500, at(1), feed),
     ];
-    expect(types(all).filter((t) => t === 'open')).toHaveLength(1);
-    expect(types(all)).not.toContain('choose');
+    expect(types(all).filter((t) => t === 'choose' || t === 'open')).toEqual(['choose', 'open']);
   });
 
   it('held still for 3 s makes one options, and the release then makes no choose', () => {

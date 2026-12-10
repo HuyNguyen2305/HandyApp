@@ -13,7 +13,7 @@ export function labelFor(e: GestureEvent): string | null {
     case 'scroll': return 'Scroll';
     case 'zoom': return e.factor > 1 ? 'Zoom in' : 'Zoom out';
     case 'pan': return 'Move';
-    case 'fullscreen': return e.on ? 'Full screen' : 'Exit full screen';
+    case 'fullscreen': return e.on === 'toggle' ? 'Full screen on / off' : e.on ? 'Full screen' : 'Exit full screen';
     case 'playpause': return 'Play / pause';
     case 'confirm': return 'Confirm';
     case 'volume': return e.delta > 0 ? 'Volume up' : 'Volume down';

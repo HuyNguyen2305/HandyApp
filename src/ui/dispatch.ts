@@ -10,7 +10,7 @@ const DWELL_MS = 300; // "rested on": pointing at the same thing this long, so a
 export type DispatchDeps = {
   handle(): ViewerHandle | null;
   layer(pointer: { x: number; y: number; hand: Side } | null, highlight: DOMRect | null): void;
-  fullscreen(on: boolean): void;
+  fullscreen(on: boolean | 'toggle'): void;
   toggleSidebar(): void;
   selectFile(delta: -1 | 1): void;
 };

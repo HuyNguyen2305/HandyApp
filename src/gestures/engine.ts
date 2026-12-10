@@ -1,4 +1,3 @@
-import { GESTURE_PAUSE_S } from './thresholds';
 import type { GestureEvent, Recognizer } from './types';
 import type { HandFrame } from '../hands/types';
 import { fistRecognizer } from './fist';
@@ -15,10 +14,7 @@ export function defaultRecognizers(): Recognizer[] {
   return [twoFistZoomRecognizer(pair), thumbRecognizer(), pinchRecognizer(), fistRecognizer(pair), spreadRecognizer(), twoFingerScrollRecognizer(), swipeRecognizer(), pointerRecognizer()];
 }
 
-const FINISHED = new Set<GestureEvent['type']>(['choose', 'open', 'options', 'swipe', 'fullscreen', 'playpause', 'confirm', 'sidebar']);
-
 export function createGestureEngine(recognizers: Recognizer[] = defaultRecognizers()) {
-  let pauseUntil = -Infinity;
   return {
     update(frame: HandFrame): GestureEvent[] {
       const out: GestureEvent[] = [];
@@ -33,15 +29,8 @@ export function createGestureEngine(recognizers: Recognizer[] = defaultRecognize
       }
       // A recognizer that lets go of a hand says pointer-lost, but the next one may point with it in the same frame.
       const pointing = new Set(out.flatMap((e) => (e.type === 'pointer' ? [e.hand] : [])));
-      const t = frame.time / 1000, kept: GestureEvent[] = [];
-      for (const e of out) {
-        if (e.type === 'pointer-lost' && pointing.has(e.hand)) continue;
-        // Only finished gestures wait: continuous ones (pointer, drag, pan, zoom, scroll, volume) would freeze or lose movement.
-        if (FINISHED.has(e.type) && t < pauseUntil) continue;
-        kept.push(e);
-        if (FINISHED.has(e.type)) pauseUntil = t + GESTURE_PAUSE_S;
-      }
-      return kept;
+      // No pause between gestures (the user, 2026-12-10: "real time, no delay"); each recognizer ignores the hand coming back itself.
+      return out.filter((e) => !(e.type === 'pointer-lost' && pointing.has(e.hand)));
     },
   };
 }

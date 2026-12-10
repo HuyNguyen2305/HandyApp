@@ -13,7 +13,7 @@ export const LOSS_GRACE_S = 0.15; // a hand may vanish this long without ending 
 export const SWIPE_SPEED = 1.2; // wrist speed, frame widths per second
 export const SWIPE_DISTANCE = 0.2; // travel at that speed before it counts
 export const SETTLE_S = 0.3; // a hand must have been in view this long first, so a hand entering fast is not a swipe
-export const SWIPE_COOLDOWN_S = 0.6; // after a swipe, the return stroke is ignored
+export const SWIPE_COOLDOWN_S = 0.6; // after a swipe, a swipe the other way this soon is the hand coming back; the same way repeats at once
 
 // Two-finger scroll (index and middle out, the rest curled): vertical travel of the fingertips.
 export const SCROLL_GAIN = 2; // list distance per fingertip distance, in screen heights
@@ -43,6 +43,3 @@ export const THUMB_SWIPE_S = 1; // ...within this long toggles the file bar
 export const VOLUME_STEP = 0.05; // volume change per step while the thumb is held
 export const VOLUME_STEP_S = 0.25; // time between steps
 
-// After a finished gesture (swipe, choose, open, options, full screen, play/pause, confirm, file bar), everything but the pointer
-// is ignored this long, so the end of one gesture (the hand coming back, opening, dropping) is not read as the next. The user asked for about 1 s.
-export const GESTURE_PAUSE_S = 1;

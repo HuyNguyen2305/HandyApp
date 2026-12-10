@@ -53,7 +53,8 @@ describe('dispatcher', () => {
     const { fullscreen, dispatch } = setup();
     dispatch({ type: 'fullscreen', on: true });
     dispatch({ type: 'fullscreen', on: false });
-    expect(fullscreen.mock.calls).toEqual([[true], [false]]);
+    dispatch({ type: 'fullscreen', on: 'toggle' }); // gesture 9, fist to palm
+    expect(fullscreen.mock.calls).toEqual([[true], [false], ['toggle']]);
   });
 
   it('sidebar toggles the file bar and volume changes the viewer volume', () => {

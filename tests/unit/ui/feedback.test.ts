@@ -8,6 +8,7 @@ it('names each recognised gesture the way the gesture list does, and says nothin
   expect(labelFor({ type: 'swipe', hand: 'right', dir: 'left' })).toBe('Previous file');
   expect(labelFor({ type: 'fullscreen', on: true })).toBe('Full screen');
   expect(labelFor({ type: 'fullscreen', on: false })).toBe('Exit full screen');
+  expect(labelFor({ type: 'fullscreen', on: 'toggle' })).toBe('Full screen on / off');
   expect(labelFor({ type: 'playpause' })).toBe('Play / pause');
   expect(labelFor({ type: 'choose', hand: 'left', x: 0, y: 0 })).toBe('Select');
   expect(labelFor({ type: 'zoom', factor: 1.2 })).toBe('Zoom in');

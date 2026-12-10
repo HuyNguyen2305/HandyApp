@@ -93,7 +93,7 @@ export function App() {
   const profileRef = useRef(profile);
   profileRef.current = profile;
   const toggleSidebar = useCallback(() => update({ ...profileRef.current, sidebarOpen: !profileRef.current.sidebarOpen }), [update]);
-  const dispatch = useMemo(() => createDispatcher({ handle: () => handleRef.current, layer: aim.set, fullscreen: setFullscreen, toggleSidebar, selectFile }), [aim, setFullscreen, toggleSidebar, selectFile]);
+  const dispatch = useMemo(() => createDispatcher({ handle: () => handleRef.current, layer: aim.set, fullscreen: (on) => (on === 'toggle' ? toggleFullscreen() : setFullscreen(on)), toggleSidebar, selectFile }), [aim, setFullscreen, toggleFullscreen, toggleSidebar, selectFile]);
   if (import.meta.env.MODE === 'e2e') (window as unknown as { __dispatch: typeof dispatch }).__dispatch = dispatch; // test hook; absent from production builds
   const reach = profile.reach[profile.view];
   useEffect(() => tracker.setReach(reach), [tracker, reach]);

@@ -91,24 +91,23 @@ describe('fist recognizer: hold still to play or pause', () => {
     expect(count(ev)).toBe(1);
   });
 
-  it('a fist that just closed from an open palm does not pause until it has moved and held still', () => {
+  // Changed 2026-12-10: a fist is nearly always made from an open hand, so it must pause too, or play/pause only works the first time.
+  it('a fist that just closed from an open palm pauses after 2 s, once', () => {
     const a = setup();
     const palm = () => [{ side: 'right' as const, landmarks: openPalm({ x: 0.5, y: 0.6 }) }];
     run(a.f, 0, 300, palm, a.feed);
-    expect(count(run(a.f, 333, 4000, still(), a.feed))).toBe(0);
-    run(a.f, 4033, 4100, still(0.7), a.feed); // moved
-    expect(count(run(a.f, 4133, 6300, still(0.7), a.feed))).toBe(1);
+    expect(count(run(a.f, 333, 4000, still(), a.feed))).toBe(1);
   });
 });
 
 describe('fist recognizer: full screen by changing hand', () => {
   const pose = (make: typeof fist | typeof openPalm | typeof point) => () => [{ side: 'right' as const, landmarks: make({ x: 0.5, y: 0.6 }) }];
-  const fs = (ev: GestureEvent[]) => ev.filter((e) => e.type === 'fullscreen').map((e) => (e as { on: boolean }).on);
+  const fs = (ev: GestureEvent[]) => ev.filter((e) => e.type === 'fullscreen').map((e) => (e as { on: boolean | 'toggle' }).on);
 
-  it('a fist held 0.4 s, then an open palm within 0.5 s, turns full screen on, once', () => {
+  it('a fist held 0.4 s, then an open palm within 0.5 s, toggles full screen (gesture 9), once', () => {
     const a = setup();
     const ev = [...run(a.f, 0, 400, pose(fist), a.feed), ...run(a.f, 433, 3000, pose(openPalm), a.feed)];
-    expect(fs(ev)).toEqual([true]);
+    expect(fs(ev)).toEqual(['toggle']);
   });
 
   it('an open palm held 0.4 s, then a fist within 0.5 s, turns full screen off, once', () => {
@@ -150,11 +149,11 @@ describe('fist recognizer: full screen by changing hand', () => {
     const a = setup();
     const ev = [...run(a.f, 0, 400, pose(fist), a.feed), ...run(a.f, 433, 1000, pose(openPalm), a.feed), ...run(a.f, 1033, 1400, () => [], a.feed),
       ...run(a.f, 1433, 2000, pose(openPalm), a.feed), ...run(a.f, 2033, 3000, pose(fist), a.feed)];
-    expect(fs(ev)).toEqual([true, false]);
+    expect(fs(ev)).toEqual(['toggle', false]);
   });
   it('closing the hand straight after it opened into full screen does not leave full screen', () => {
     const a = setup();
     const ev = [...run(a.f, 0, 400, pose(fist), a.feed), ...run(a.f, 433, 1000, pose(openPalm), a.feed), ...run(a.f, 1033, 2000, pose(fist), a.feed)];
-    expect(fs(ev)).toEqual([true]);
+    expect(fs(ev)).toEqual(['toggle']);
   });
 });
