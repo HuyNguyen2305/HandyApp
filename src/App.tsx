@@ -21,8 +21,10 @@ export function App() {
   const [profile, setProfile] = useState<Profile>(defaultProfile);
   const [settings, setSettings] = useState(false);
   const collapsed = !profile.sidebarOpen;
-  const update = useCallback((p: Profile) => { setProfile(p); void saveProfile(p).catch(() => {}); }, []);
-  useEffect(() => { void loadProfile().then(setProfile).catch(() => {}); }, []);
+  const touched = useRef(false);
+  const update = useCallback((p: Profile) => { touched.current = true; setProfile(p); void saveProfile(p).catch(() => {}); }, []);
+  // A slow read must not undo a change the user already made.
+  useEffect(() => { void loadProfile().then((p) => { if (!touched.current) setProfile(p); }).catch(() => {}); }, []);
   const [fs, setFs] = useState(false);
   const [, tick] = useState(0);
   const host = useRef<HTMLDivElement>(null);

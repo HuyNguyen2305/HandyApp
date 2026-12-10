@@ -21,3 +21,17 @@ it('Desktop and Projector buttons reflect and set the view via aria-pressed', as
   expect(btn('Desktop').getAttribute('aria-pressed')).toBe('false');
   act(() => root.unmount());
 });
+
+it('hides cameras whose ids are hidden until permission, and keeps a saved camera selectable', async () => {
+  HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
+  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { enumerateDevices: async () => [
+    { kind: 'videoinput', deviceId: '', label: '' }, { kind: 'videoinput', deviceId: '', label: '' },
+  ] } });
+  const el = document.createElement('div');
+  document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => root.render(<SettingsPanel profile={{ ...defaultProfile, cameraId: 'saved-cam' }} onChange={() => {}} onClose={() => {}} />));
+  const values = [...el.querySelectorAll('option')].map((o) => o.value);
+  expect(values).toEqual(['', 'saved-cam']);
+  act(() => root.unmount());
+});

@@ -206,3 +206,36 @@ test('video link: a YouTube player that never gets ready falls back instead of h
     await expect(page.getByTestId('viewer-host')).toContainText("Can't preview this file", { timeout: 200 });
   }).toPass();
 });
+
+test('text: Next always reaches the last page, whatever its length', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 500 });
+  await page.goto('/');
+  for (const n of [40, 47, 55, 63, 71]) {
+    await page.getByTestId('file-input').setInputFiles({ name: `t${n}.txt`, mimeType: 'text/plain', buffer: Buffer.from('a line of text\n'.repeat(n)) });
+    const footer = page.getByTestId('footer');
+    await expect(footer).toContainText('1 / ');
+    const total = Number((await footer.innerText()).match(/1 \/ (\d+)/)![1]);
+    for (let i = 0; i < total + 2; i++) await page.keyboard.press('ArrowRight');
+    await expect(footer).toContainText(`${total} / ${total}`);
+  }
+});
+
+test('video link: a YouTube error other than 101/150 falls back to the unsupported card', async ({ page }) => {
+  await page.route('https://www.youtube.com/iframe_api', (r) => r.fulfill({
+    contentType: 'text/javascript',
+    body: `window.YT={Player:function(el,o){setTimeout(function(){o.events.onError({data:100})})}};setTimeout(function(){window.onYouTubeIframeAPIReady()})`,
+  }));
+  await paste(page, 'https://youtu.be/abc123XYZ_-');
+  await expect(page.getByTestId('viewer-host')).toContainText("Can't preview this file");
+});
+
+test('epub: a chapter that cannot be read leaves the position unchanged', async ({ page }) => {
+  await open(page, 'broken.epub');
+  const footer = page.getByTestId('footer');
+  await expect(footer).toContainText('1 / 2');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(300);
+  await page.getByRole('button', { name: 'Collapse sidebar' }).click(); // forces the footer to re-read the position
+  await expect(footer).toContainText('1 / 2');
+  await expect(page.frameLocator('[data-testid="viewer-host"] iframe').locator('h1')).toHaveText('Only Chapter');
+});

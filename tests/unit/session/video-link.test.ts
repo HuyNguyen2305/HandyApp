@@ -23,3 +23,9 @@ describe('parseVideoLink', () => {
     for (const s of ['hello', '', 'javascript:alert(1)', 'https://example.com/page']) expect(parseVideoLink(s)).toBeNull();
   });
 });
+
+describe('YouTube start times', () => {
+  it.each([['1m30s', 90], ['2h', 7200], ['1h2m3s', 3723], ['45s', 45], ['42', 42]])('t=%s is %d seconds', (t, want) => {
+    expect(parseVideoLink(`https://youtu.be/abc123XYZ_-?t=${t}`)!.startSeconds).toBe(want);
+  });
+});

@@ -22,26 +22,32 @@ async function youtube(box: HTMLElement, link: VideoLink, blocked: () => void): 
   box.append(target);
   const subs = new Set<() => void>();
   let yt: any;
+  let dead = false;
+  const stop = () => { try { yt?.destroy?.(); } catch { /* player already gone */ } };
   await new Promise<void>((ok, fail) => {
-    const timer = setTimeout(() => { yt?.destroy?.(); fail(new Error('YouTube player did not start')); }, 10_000);
+    const timer = setTimeout(() => { stop(); fail(new Error('YouTube player did not start')); }, 10_000);
     const done = () => { clearTimeout(timer); ok(); };
     yt = new (window as any).YT.Player(target, {
       width: '100%', height: '100%', videoId: link.id,
       playerVars: { start: link.startSeconds ?? 0, rel: 0 },
       events: {
         onReady: done,
-        onError: (e: { data: number }) => { if (e.data === 101 || e.data === 150) blocked(); done(); },
+        onError: (e: { data: number }) => {
+          if (e.data === 101 || e.data === 150) { stop(); dead = true; blocked(); done(); } // embedding is disabled: offer the site
+          else { clearTimeout(timer); stop(); fail(new Error(`YouTube error ${e.data}`)); } // deleted, private or invalid
+        },
         onStateChange: () => subs.forEach((f) => f()),
       },
     });
   });
+  if (dead) return { time: () => 0, duration: () => 0, seek() {}, listen: () => () => {}, destroy() {} };
   const poll = setInterval(() => subs.forEach((f) => f()), 500);
   return {
     time: () => yt.getCurrentTime?.() ?? 0,
     duration: () => yt.getDuration?.() ?? 0,
     seek: (t) => yt.seekTo(t, true),
     listen: (fn) => { subs.add(fn); return () => subs.delete(fn); },
-    destroy() { clearInterval(poll); yt.destroy?.(); },
+    destroy() { clearInterval(poll); stop(); },
   };
 }
 

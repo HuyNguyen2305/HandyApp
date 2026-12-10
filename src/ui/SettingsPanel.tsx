@@ -9,16 +9,16 @@ export function SettingsPanel({ profile, onChange, onClose }: Props) {
   const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
-  // Only asked for once the panel is open.
+  // Only asked for once the panel is open. Camera ids stay empty until permission is granted, so those are skipped.
   useEffect(() => {
-    navigator.mediaDevices?.enumerateDevices().then((d) => setCameras(d.filter((x) => x.kind === 'videoinput'))).catch(() => {});
+    navigator.mediaDevices?.enumerateDevices().then((d) => setCameras(d.filter((x) => x.kind === 'videoinput' && x.deviceId))).catch(() => {});
   }, []);
 
   const download = async () => {
     const url = URL.createObjectURL(await exportProfile());
     const a = Object.assign(document.createElement('a'), { href: url, download: 'hand-remote-profile.json' });
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000); // some browsers read the blob after click() returns
   };
   const upload = async (f?: File) => {
     if (!f) return;
@@ -38,6 +38,7 @@ export function SettingsPanel({ profile, onChange, onClose }: Props) {
           <select value={profile.cameraId ?? ''} onChange={(e) => onChange({ ...profile, cameraId: e.target.value || null })}
             style={{ height: 'var(--touch)', borderRadius: 'var(--radius)', background: 'var(--bg)', color: 'var(--text)', border: '1px solid var(--border-strong)', padding: '0 12px' }}>
             <option value="">Default</option>
+            {profile.cameraId && !cameras.some((c) => c.deviceId === profile.cameraId) && <option value={profile.cameraId}>Saved camera</option>}
             {cameras.map((c, i) => <option key={c.deviceId} value={c.deviceId}>{c.label || `Camera ${i + 1}`}</option>)}
           </select>
         </label>
