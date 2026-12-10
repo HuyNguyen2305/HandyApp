@@ -83,6 +83,26 @@ describe('pinch recognizer', () => {
     expect(types(end)).toContain('pointer-lost');
   });
 
+  it('a second pinch far from the first is a new press: the first is chosen, no open', () => {
+    const { f, feed } = setup();
+    const ev = [
+      ...run(f, 0, 200, at(0, 0.3), feed), ...run(f, 233, 300, at(1, 0.3), feed),
+      ...run(f, 333, 600, at(0, 0.7), feed), ...run(f, 633, 1500, at(1, 0.7), feed),
+    ];
+    expect(types(ev)).not.toContain('open');
+    const chosen = ev.filter((e) => e.type === 'choose') as { x: number }[];
+    expect(chosen).toHaveLength(2);
+    expect(chosen[0].x).toBeLessThan(0.45);
+    expect(chosen[1].x).toBeGreaterThan(0.55);
+  });
+
+  it('keeps pinch positions inside 0..1 at the frame edge', () => {
+    const { f, feed } = setup();
+    const ev = run(f, 0, 1000, at(0, 1.3), feed).filter((e) => 'x' in e) as { x: number }[];
+    expect(ev.length).toBeGreaterThan(0);
+    expect(Math.max(...ev.map((e) => e.x))).toBeLessThanOrEqual(1);
+  });
+
   it('keeps the two hands apart: one drags while the other chooses', () => {
     const { f, feed } = setup();
     const two = (t: number) => [

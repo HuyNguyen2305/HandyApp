@@ -1,5 +1,5 @@
 import type { HandState } from '../hands/types';
-import { DOUBLE_PINCH_S, DRAG_START, HOLD_OPTIONS_S, LOSS_GRACE_S, PINCH_OFF, PINCH_ON } from './thresholds';
+import { DOUBLE_PINCH_RADIUS, DOUBLE_PINCH_S, DRAG_START, HOLD_OPTIONS_S, LOSS_GRACE_S, PINCH_OFF, PINCH_ON } from './thresholds';
 import type { GestureEvent, Recognizer, Side } from './types';
 
 type Pt = { x: number; y: number };
@@ -11,7 +11,8 @@ type Slot = {
   fired: boolean; // options or open already happened for this press: nothing else may follow from it
 };
 const fresh = (): Slot => ({ mode: 'idle', startT: 0, releasedAt: 0, lostAt: null, start: { x: 0, y: 0 }, at: { x: 0, y: 0 }, dragging: false, fired: false });
-const mid = (h: HandState): Pt => ({ x: (h.landmarks[4].x + h.landmarks[8].x) / 2, y: (h.landmarks[4].y + h.landmarks[8].y) / 2 });
+const clamp = (v: number) => Math.min(1, Math.max(0, v));
+const mid = (h: HandState): Pt => ({ x: clamp((h.landmarks[4].x + h.landmarks[8].x) / 2), y: clamp((h.landmarks[4].y + h.landmarks[8].y) / 2) });
 // A fist also brings the thumb tip close to the index tip; a real pinch keeps the thumb or the index out.
 const pinchShape = (h: HandState) => h.fingers.thumb === 'extended' || h.fingers.index === 'extended';
 
@@ -51,8 +52,11 @@ export function pinchRecognizer(): Recognizer {
         return lose();
       }
       if (h && pinchShape(h) && h.pinch < PINCH_ON) {
-        ev.push({ type: 'open', hand: side, x: pos.x, y: pos.y }, { type: 'pointer', hand: side, x: pos.x, y: pos.y });
-        Object.assign(s, { mode: 'down', startT: t, start: pos, at: pos, dragging: false, fired: true, lostAt: null });
+        const near = Math.hypot(pos.x - s.start.x, pos.y - s.start.y) <= DOUBLE_PINCH_RADIUS;
+        if (!near) ev.push({ type: 'choose', hand: side, x: s.start.x, y: s.start.y }); // too far to be a double: the first press is a choose, this one starts fresh
+        else ev.push({ type: 'open', hand: side, x: pos.x, y: pos.y });
+        ev.push({ type: 'pointer', hand: side, x: pos.x, y: pos.y });
+        Object.assign(s, { mode: 'down', startT: t, start: pos, at: pos, dragging: false, fired: near, lostAt: null });
         return true;
       }
       ev.push({ type: 'pointer', hand: side, x: s.start.x, y: s.start.y });

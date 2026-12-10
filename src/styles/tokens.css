@@ -16,6 +16,9 @@
   --font-ui: Inter, system-ui, sans-serif;
   --font-code: 'JetBrains Mono', ui-monospace, monospace;
   --touch: 44px;
+  --gesture-dot: 20px;
+  --gesture-ring: 2px;
+  --z-gesture: 20;
   --radius: 10px;
   --sidebar-open: 248px;
   --sidebar-closed: 68px;

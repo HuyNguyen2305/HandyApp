@@ -4,6 +4,7 @@
 export const PINCH_ON = 0.35;
 export const PINCH_OFF = 0.55;
 export const DOUBLE_PINCH_S = 0.35; // a second pinch within this after the release makes "open"
+export const DOUBLE_PINCH_RADIUS = 0.08; // ...and within this distance of the first, or it is a new press
 export const HOLD_OPTIONS_S = 3; // held still this long makes "options"
 export const DRAG_START = 0.03; // moving this far while pinched makes a drag
 export const LOSS_GRACE_S = 0.15; // a hand may vanish this long without ending a gesture
