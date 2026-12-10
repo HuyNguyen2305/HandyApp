@@ -151,3 +151,9 @@ Key types:
 - **Why repeats failed:** the 1 s pause (the user's earlier idea) blocked a second swipe, click or confirm within 1 s; a fist made from an open hand never played/paused; full screen could only be left by lowering the hand. Repeat tests in `pipeline.test.ts` ("every gesture works again and again") pin all of it.
 - **Now:** no pause; swipe cooldown only for the other direction; click on release (0 ms; a double pinch is click then open); fist to palm toggles full screen; any still fist plays/pauses after 2 s.
 - **Smooth zoom:** slop ZOOM_STEP 0.1 to start, then ZOOM_FOLLOW 0.03 palm widths per step, at most ZOOM_MAX_STEP 1.15x per frame with the rest carried over. The PDF viewer stretches the canvas at once and draws it sharp 150 ms after the last step into a new canvas (the old one stays until the new is done); before, each step blanked the page. Image zoom is CSS, fine; code, text, epub and video ignore zoom.
+
+## Fifth round (2026-12-10): thumbs up clicks, thumb + index zooms, gesture 10 dropped
+
+- **User decisions (AskUserQuestion):** click and confirm are one thumbs up ("pointer to thumbs up becomes the mouse"); open and "more options" removed; pinch + move still drags; the V shape only scrolls; the click fires when the thumb comes down; gesture 10 (palm to fist leaves full screen) dropped, 9 toggles.
+- **Thumb + index zoom** (`spread.ts`): distance in palm lengths (wrist to middle knuckle), because the palm width shrinks when the hand turns (an L-hand turning changed it 0.14). The thumb's finger state is not checked: moving toward the index it reads as curled (describer rule: tip farther from the pinky knuckle than its IP joint). Starts after 0.06 s of one-way motion and 0.25 palm lengths; yields at a touch; ignores the opening after a touch until the fingers pause (else every drag release zoomed in up to 2.8x).
+- **Click memory** 1.5 s (was 3 s); resting on nothing forgets the last target.
