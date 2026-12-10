@@ -16,8 +16,8 @@ export default defineConfig({
   testDir: 'tests/e2e',
   use: { baseURL: 'http://localhost:4173', launchOptions: { executablePath } },
   projects: [
-    { name: 'app', testIgnore: /hands?-|hands\.spec/ },
-    { name: 'hands-camera', testMatch: /hands\.spec\.ts/, use: withArgs(fake) },
+    { name: 'app', testIgnore: /hands?-|hands\.spec|gestures\.spec/ },
+    { name: 'hands-camera', testMatch: /hands\.spec\.ts|gestures\.spec\.ts/, use: withArgs(fake) },
     { name: 'hands-no-camera', testMatch: /hands-denied\.spec\.ts/ },
     ...(open ? [{ name: 'hand-open', testMatch: /hand-open\.spec\.ts/, use: withArgs(open) }] : []),
     ...(two ? [{ name: 'hands-two', testMatch: /hands-two\.spec\.ts/, use: withArgs(two) }] : []),

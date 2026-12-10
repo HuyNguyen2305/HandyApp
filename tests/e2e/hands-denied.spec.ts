@@ -1,5 +1,12 @@
 import { test, expect } from '@playwright/test';
 
+test('turning gestures on with no usable camera tells the user why', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByLabel('Gestures').check();
+  await expect(page.getByRole('status').filter({ hasText: /Gestures can't start|Gestures stopped/ })).toBeVisible({ timeout: 20_000 });
+});
+
 test('without a usable camera, Settings says so plainly and the viewer still works', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Settings' }).click();

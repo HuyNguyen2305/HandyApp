@@ -1,0 +1,107 @@
+import { createDispatcher } from '../../../src/ui/dispatch';
+import type { GestureEvent } from '../../../src/gestures/types';
+import type { ViewerHandle } from '../../../src/viewers/contract';
+
+const rect = { left: 5, top: 6, width: 70, height: 44 } as DOMRect;
+function setup(index = 2, count = 10) {
+  const handle = {
+    position: () => ({ index, count, label: '' }),
+    next: vi.fn(), prev: vi.fn(), goTo: vi.fn(), zoom: vi.fn(), targets: () => [], onChange: () => () => {}, destroy: vi.fn(), scroll: vi.fn(),
+  } satisfies ViewerHandle;
+  const layer = vi.fn();
+  const dispatch = createDispatcher({ handle: () => handle, layer });
+  const button = document.createElement('button');
+  button.getBoundingClientRect = () => rect;
+  const plain = document.createElement('div');
+  document.body.append(button, plain);
+  const under = (el: Element | null) => { document.elementFromPoint = vi.fn(() => el); };
+  return { handle, layer, dispatch, button, plain, under };
+}
+const pointer = (x = 0.5, y = 0.5): GestureEvent => ({ type: 'pointer', hand: 'right', x, y });
+
+describe('dispatcher', () => {
+  it('swipes change file or scroll', () => {
+    const { handle, dispatch } = setup();
+    dispatch({ type: 'swipe', hand: 'right', dir: 'right' });
+    expect(handle.next).toHaveBeenCalledTimes(1);
+    dispatch({ type: 'swipe', hand: 'right', dir: 'left' });
+    expect(handle.prev).toHaveBeenCalledTimes(1);
+    dispatch({ type: 'swipe', hand: 'right', dir: 'down' });
+    expect(handle.scroll).toHaveBeenLastCalledWith(1);
+    dispatch({ type: 'swipe', hand: 'right', dir: 'up' });
+    expect(handle.scroll).toHaveBeenLastCalledWith(-1);
+  });
+
+  it('swipes do nothing with no viewer open', () => {
+    const dispatch = createDispatcher({ handle: () => null, layer: vi.fn() });
+    expect(() => dispatch({ type: 'swipe', hand: 'left', dir: 'left' })).not.toThrow();
+  });
+
+  it('pointing over a button highlights it, and pointer-lost clears it', () => {
+    const { layer, dispatch, button, under } = setup();
+    under(button);
+    dispatch(pointer(0.25, 0.5));
+    expect(layer).toHaveBeenLastCalledWith({ x: 0.25, y: 0.5, hand: 'right' }, rect);
+    dispatch({ type: 'pointer-lost', hand: 'right' });
+    expect(layer).toHaveBeenLastCalledWith(null, null);
+  });
+
+  it('pointing over plain content shows the dot with no highlight', () => {
+    const { layer, dispatch, plain, under } = setup();
+    under(plain);
+    dispatch(pointer());
+    expect(layer).toHaveBeenLastCalledWith({ x: 0.5, y: 0.5, hand: 'right' }, null);
+  });
+
+  it('one hand lost does not clear the pointer of the other hand', () => {
+    const { layer, dispatch, plain, under } = setup();
+    under(plain);
+    dispatch(pointer());
+    dispatch({ type: 'pointer-lost', hand: 'left' });
+    expect(layer).toHaveBeenLastCalledWith({ x: 0.5, y: 0.5, hand: 'right' }, null);
+  });
+
+  it('choose clicks the button under the point; over plain content it does nothing', () => {
+    const { dispatch, button, plain, under } = setup();
+    const click = vi.fn();
+    button.addEventListener('click', click);
+    under(button);
+    dispatch({ type: 'choose', hand: 'right', x: 0.5, y: 0.5 });
+    expect(click).toHaveBeenCalledTimes(1);
+    under(plain);
+    dispatch({ type: 'choose', hand: 'right', x: 0.5, y: 0.5 });
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it('open clicks and double-clicks the target; options opens its context menu', () => {
+    const { dispatch, button, under } = setup();
+    const seen: string[] = [];
+    for (const t of ['click', 'dblclick', 'contextmenu']) button.addEventListener(t, () => seen.push(t));
+    under(button);
+    dispatch({ type: 'open', hand: 'right', x: 0.5, y: 0.5 });
+    dispatch({ type: 'options', hand: 'right', x: 0.5, y: 0.5 });
+    expect(seen).toEqual(['click', 'dblclick', 'contextmenu']);
+  });
+
+  it('dragging over the viewer scrubs: 0.3 of the way from item 2 of 10 goes to 5', () => {
+    const { handle, dispatch, plain, under } = setup(2, 10);
+    under(plain);
+    dispatch(pointer());
+    dispatch({ type: 'drag', hand: 'right', phase: 'start', dx: 0, dy: 0 });
+    dispatch({ type: 'drag', hand: 'right', phase: 'move', dx: 0.3, dy: 0 });
+    expect(handle.goTo).toHaveBeenLastCalledWith(5);
+    dispatch({ type: 'drag', hand: 'right', phase: 'move', dx: 2, dy: 0 });
+    expect(handle.goTo).toHaveBeenLastCalledWith(9);
+    dispatch({ type: 'drag', hand: 'right', phase: 'move', dx: -2, dy: 0 });
+    expect(handle.goTo).toHaveBeenLastCalledWith(0);
+  });
+
+  it('a drag that starts on a button does not scrub', () => {
+    const { handle, dispatch, button, under } = setup();
+    under(button);
+    dispatch(pointer());
+    dispatch({ type: 'drag', hand: 'right', phase: 'start', dx: 0, dy: 0 });
+    dispatch({ type: 'drag', hand: 'right', phase: 'move', dx: 0.3, dy: 0 });
+    expect(handle.goTo).not.toHaveBeenCalled();
+  });
+});

@@ -3,7 +3,11 @@ import { StartScreen } from './ui/StartScreen';
 import { Sidebar } from './ui/Sidebar';
 import { Footer } from './ui/Footer';
 import { SettingsPanel } from './ui/SettingsPanel';
-import { createTracker } from './hands/tracker';
+import { createTracker, type TrackerStatus } from './hands/tracker';
+import { createGestureEngine } from './gestures/engine';
+import { createAim } from './ui/aim';
+import { AimLayer } from './ui/AimLayer';
+import { createDispatcher } from './ui/dispatch';
 import { defaultProfile, loadProfile, saveProfile, type Profile } from './settings/profile';
 import { PasteLinkDialog } from './ui/PasteLinkDialog';
 import { ViewerHost } from './ui/ViewerHost';
@@ -11,6 +15,12 @@ import { useKeyboard } from './ui/useKeyboard';
 import { enterFullscreen, exitFullscreen, onFullscreenChange } from './ui/fullscreen';
 import { createSessionStore } from './session/session-store';
 import type { ViewerHandle } from './viewers/contract';
+
+const CAMERA_NOTICE: Partial<Record<TrackerStatus, string>> = {
+  denied: "Gestures can't start: camera access was blocked. Allow it in the browser.",
+  'no-camera': "Gestures can't start: no camera found.",
+  error: 'Gestures stopped: the camera or hand tracking failed.',
+};
 
 const store = createSessionStore();
 const subscribe = store.subscribe;
@@ -22,6 +32,7 @@ export function App() {
   const [profile, setProfile] = useState<Profile>(defaultProfile);
   const [settings, setSettings] = useState(false);
   const tracker = useMemo(() => createTracker(), []);
+  const aim = useMemo(() => createAim(), []);
   const collapsed = !profile.sidebarOpen;
   const touched = useRef(false);
   const update = useCallback((p: Profile) => { touched.current = true; setProfile(p); void saveProfile(p).catch(() => {}); }, []);
@@ -55,13 +66,29 @@ export function App() {
   }, []);
   useKeyboard(handle, toggleFullscreen);
 
+  // Gestures: camera frames -> engine -> dispatcher. Off by default; turning it off ends the camera.
+  const handleRef = useRef(handle);
+  handleRef.current = handle;
+  const reach = profile.reach[profile.view];
+  useEffect(() => tracker.setReach(reach), [tracker, reach]);
+  useEffect(() => {
+    if (!profile.gestures) return;
+    const engine = createGestureEngine();
+    const dispatch = createDispatcher({ handle: () => handleRef.current, layer: aim.set });
+    const offStatus = tracker.onStatus((s) => { const m = CAMERA_NOTICE[s]; if (m) setNotice(m); });
+    void tracker.start({ deviceId: profile.cameraId, reach });
+    const off = tracker.onFrame((f) => engine.update(f).forEach(dispatch));
+    return () => { off(); offStatus(); tracker.stop(); aim.set(null, null); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tracker, aim, profile.gestures, profile.cameraId]);
+
   const dialog = pasting && <PasteLinkDialog onAdd={(l) => { store.addLink(l); setPasting(false); }} onClose={() => setPasting(false)} />;
   const panel = settings && <SettingsPanel profile={profile} tracker={tracker} onChange={update} onClose={() => setSettings(false)} />;
   const toast = notice && (
     <div role="status" style={{ position: 'fixed', top: 16, left: '50%', transform: 'translateX(-50%)', background: 'var(--surface-2)', border: '1px solid var(--border-strong)', borderRadius: 'var(--radius)', padding: '12px 16px', fontSize: 14, zIndex: 10 }}>{notice}</div>
   );
   if (!selected) {
-    return <>{toast}{dialog}{panel}<StartScreen onOpenFiles={openFiles} onPasteLink={() => setPasting(true)} onOpenSettings={() => setSettings(true)} /></>;
+    return <>{toast}{dialog}{panel}<AimLayer aim={aim} /><StartScreen onOpenFiles={openFiles} onPasteLink={() => setPasting(true)} onOpenSettings={() => setSettings(true)} /></>;
   }
   return (
     <>{toast}{dialog}{panel}
@@ -80,7 +107,7 @@ export function App() {
             onOpenSettings={() => setSettings(true)}
           />
         )}
-        <ViewerHost ref={host} item={selected} onHandle={setHandle} />
+        <ViewerHost ref={host} item={selected} onHandle={setHandle} overlay={<AimLayer aim={aim} />} />
       </div>
       {!fs && <Footer position={handle?.position() ?? null} onPrev={() => handle?.prev()} onNext={() => handle?.next()} onFullscreen={toggleFullscreen} />}
     </div>

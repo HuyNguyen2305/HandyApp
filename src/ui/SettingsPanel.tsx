@@ -35,6 +35,10 @@ export function SettingsPanel({ profile, onChange, onClose, tracker }: Props) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <h2 style={{ margin: 0, fontSize: 20 }}>Settings</h2>
         <div style={{ display: 'flex', gap: 12 }}>{seg('desktop', 'Desktop')}{seg('projector', 'Projector')}</div>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 15, minHeight: 'var(--touch)' }}>
+          <input type="checkbox" aria-label="Gestures" checked={profile.gestures} onChange={(e) => onChange({ ...profile, gestures: e.target.checked })} />
+          Control with hand gestures (uses the camera)
+        </label>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 15 }}>
           Range
           <input type="range" aria-label="Range" min={0} max={1} step={0.05} value={profile.reach[profile.view]}

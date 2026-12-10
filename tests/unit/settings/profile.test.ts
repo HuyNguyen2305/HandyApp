@@ -8,7 +8,7 @@ beforeEach(() => { globalThis.indexedDB = new IDBFactory(); });
 
 describe('profile', () => {
   it('has the right defaults', async () => {
-    expect(await loadProfile()).toEqual({ version: 1, view: 'desktop', cameraId: null, sidebarOpen: true, reach: { desktop: 0.75, projector: 0.9 } });
+    expect(await loadProfile()).toEqual({ version: 1, view: 'desktop', cameraId: null, sidebarOpen: true, reach: { desktop: 0.75, projector: 0.9 }, gestures: false });
     expect(defaultProfile.view).toBe('desktop');
   });
   it('save then load round-trips', async () => {
@@ -32,6 +32,19 @@ describe('profile', () => {
       expect(await loadProfile()).toEqual(p);
     });
 
+  it('gestures is off by default, stored profiles without it load as off, and it round-trips', async () => {
+    expect(defaultProfile.gestures).toBe(false);
+    const { openDB } = await import('idb');
+    const d = await openDB('hand-remote', 1, { upgrade: (u) => { u.createObjectStore('profile'); } });
+    await d.put('profile', { version: 1, view: 'desktop', cameraId: null, sidebarOpen: true, reach: { desktop: 0.5, projector: 0.5 } }, 'current');
+    d.close();
+    expect((await loadProfile()).gestures).toBe(false);
+    await saveProfile({ ...defaultProfile, gestures: true });
+    expect((await loadProfile()).gestures).toBe(true);
+  });
+  it('import rejects gestures that is not a boolean', async () => {
+    await expect(importProfile(fileOf('{"version":1,"view":"desktop","cameraId":null,"sidebarOpen":true,"gestures":"yes"}'))).rejects.toBeInstanceOf(ProfileImportError);
+  });
   it('a stored profile without reach loads with the default reach', async () => {
     const { openDB } = await import('idb');
     const d = await openDB('hand-remote', 1, { upgrade: (u) => { u.createObjectStore('profile'); } });

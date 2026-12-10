@@ -52,3 +52,19 @@ it('the Range slider shows the reach of the current view and changes only that v
   expect(profile.reach).toEqual({ desktop: 0.75, projector: 0.4 });
   act(() => root.unmount());
 });
+
+it('the Gestures switch reflects and sets profile.gestures', async () => {
+  HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
+  const el = document.createElement('div');
+  document.body.append(el);
+  let profile = defaultProfile;
+  const root = createRoot(el);
+  const render = () => act(() => root.render(<SettingsPanel profile={profile} onChange={(p) => { profile = p; render(); }} onClose={() => {}} />));
+  await render();
+  const box = el.querySelector('input[aria-label="Gestures"]') as HTMLInputElement;
+  expect(box.checked).toBe(false);
+  await act(async () => box.click());
+  expect(profile.gestures).toBe(true);
+  expect((el.querySelector('input[aria-label="Gestures"]') as HTMLInputElement).checked).toBe(true);
+  act(() => root.unmount());
+});

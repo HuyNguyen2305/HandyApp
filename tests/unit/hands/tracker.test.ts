@@ -47,6 +47,14 @@ describe('tracker', () => {
     expect(media).toHaveBeenCalledTimes(1);
     expect(workers).toHaveLength(1);
   });
+  it('status() reports where the tracker is now', async () => {
+    const { tracker } = setup();
+    expect(tracker.status()).toBe('idle');
+    await tracker.start(opts);
+    expect(tracker.status()).toBe('running');
+    tracker.stop();
+    expect(tracker.status()).toBe('idle');
+  });
   it('stop ends every track and a later start works', async () => {
     const { tracker, tracks, workers, statuses } = setup();
     await tracker.start(opts);

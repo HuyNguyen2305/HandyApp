@@ -31,10 +31,12 @@ const describe = (f: HandFrame['hands'][number]) => {
   return `${f.side === 'left' ? 'Left' : 'Right'} · ${out.length ? `${out.join(', ')} extended` : 'no fingers extended'} · pinch ${f.pinch.toFixed(1)}`;
 };
 
-// Opening it starts the camera; closing it stops the camera.
+// Opening it starts the camera; closing it stops the camera, unless gestures are on and the app is using it.
 export function HandDebugView({ tracker, profile }: { tracker: Tracker; profile: Profile }) {
   const video = useRef<HTMLVideoElement>(null), canvas = useRef<HTMLCanvasElement>(null);
-  const [status, setStatus] = useState<TrackerStatus>('idle');
+  const [status, setStatus] = useState<TrackerStatus>(tracker.status());
+  const keep = useRef(profile.gestures); // read at close time, so flipping the switch while open counts
+  keep.current = profile.gestures;
   const [detail, setDetail] = useState<string>();
   const [frame, setFrame] = useState<HandFrame | null>(null);
   const reach = profile.reach[profile.view];
@@ -43,8 +45,9 @@ export function HandDebugView({ tracker, profile }: { tracker: Tracker; profile:
   useEffect(() => {
     const offStatus = tracker.onStatus((s, d) => { setStatus(s); setDetail(d); if (video.current) video.current.srcObject = s === 'running' ? tracker.stream() : null; });
     const offFrame = tracker.onFrame((f) => { setFrame(f); draw(canvas.current, f); });
+    if (tracker.status() === 'running' && video.current) video.current.srcObject = tracker.stream(); // already on for gestures
     void tracker.start({ deviceId: profile.cameraId, reach });
-    return () => { offStatus(); offFrame(); tracker.stop(); };
+    return () => { offStatus(); offFrame(); if (!keep.current) tracker.stop(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tracker, profile.cameraId]);
   useEffect(() => tracker.setReach(reach), [tracker, reach]);

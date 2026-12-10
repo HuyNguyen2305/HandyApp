@@ -10,6 +10,11 @@ export interface ViewerHandle {
   prev(): void;
   goTo(index: number): void;
   zoom(factor: number): void;
+  // Optional: a viewer that cannot do one of these leaves it out, and the gesture does nothing there.
+  scroll?(dy: number): void; // dy of 1 = half a screen down, -1 = half a screen up
+  pan?(dx: number, dy: number): void;
+  volume?(delta: number): void;
+  playPause?(): void;
   targets(): SnapTarget[];
   onChange(fn: () => void): () => void;
   destroy(): void;

@@ -1,0 +1,46 @@
+import type { GestureEvent, Side } from '../gestures/types';
+import type { ViewerHandle } from '../viewers/contract';
+
+// What a hand can point at: any enabled button or link, or anything marked.
+const TARGET = 'button:not(:disabled), a[href], [data-gesture-target]';
+
+export type DispatchDeps = {
+  handle(): ViewerHandle | null;
+  layer(pointer: { x: number; y: number; hand: Side } | null, highlight: DOMRect | null): void;
+};
+
+export function createDispatcher({ handle, layer }: DispatchDeps): (e: GestureEvent) => void {
+  let pointing: { hand: Side; target: Element | null } | null = null;
+  let scrub: { index: number; count: number } | null = null;
+  const targetAt = (x: number, y: number) => document.elementFromPoint(x * innerWidth, y * innerHeight)?.closest(TARGET) ?? null;
+  const fire = (el: Element, type: string) => el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
+
+  return (e) => {
+    const h = handle();
+    switch (e.type) {
+      case 'pointer': {
+        const target = targetAt(e.x, e.y);
+        pointing = { hand: e.hand, target };
+        layer({ x: e.x, y: e.y, hand: e.hand }, target?.getBoundingClientRect() ?? null);
+        break;
+      }
+      case 'pointer-lost':
+        if (pointing?.hand === e.hand) { pointing = null; layer(null, null); }
+        break;
+      case 'choose': (targetAt(e.x, e.y) as HTMLElement | null)?.click(); break;
+      case 'open': { const t = targetAt(e.x, e.y); if (t) { (t as HTMLElement).click(); fire(t, 'dblclick'); } break; }
+      case 'options': { const t = targetAt(e.x, e.y); if (t) fire(t, 'contextmenu'); break; }
+      // The user's list says left = previous, right = next; up and down scroll the way the hand moves.
+      case 'swipe':
+        if (e.dir === 'left') h?.prev();
+        else if (e.dir === 'right') h?.next();
+        else h?.scroll?.(e.dir === 'down' ? 1 : -1);
+        break;
+      case 'drag':
+        if (e.phase === 'start') scrub = h && !pointing?.target ? { index: h.position().index, count: h.position().count } : null;
+        else if (e.phase === 'move' && scrub) h?.goTo(Math.min(scrub.count - 1, Math.max(0, Math.round(scrub.index + e.dx * scrub.count))));
+        else if (e.phase === 'end') scrub = null;
+        break;
+    }
+  };
+}

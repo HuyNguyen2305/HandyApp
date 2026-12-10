@@ -11,6 +11,7 @@ export type Tracker = {
   onFrame(fn: (f: HandFrame) => void): () => void;
   onStatus(fn: (s: TrackerStatus, detail?: string) => void): () => void;
   stream(): MediaStream | null;
+  status(): TrackerStatus;
 };
 
 type WorkerLike = { postMessage(m: unknown, transfer?: Transferable[]): void; terminate(): void; onmessage: ((e: { data: any }) => void) | null; onerror: ((e: { message: string }) => void) | null };
@@ -120,5 +121,6 @@ export function createTracker(deps: TrackerDeps = realDeps): Tracker {
     onFrame(fn) { frameSubs.add(fn); return () => frameSubs.delete(fn); },
     onStatus(fn) { statusSubs.add(fn); return () => statusSubs.delete(fn); },
     stream: () => current?.stream ?? null,
+    status: () => status,
   };
 }

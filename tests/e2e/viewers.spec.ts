@@ -160,6 +160,18 @@ test('code: after scrolling by hand, the label follows the scroll', async ({ pag
   await expect(page.getByTestId('footer')).not.toContainText('fn 1 / 4');
 });
 
+test('code: scroll() moves the code by half a screen', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 320 });
+  await open(page, 'sample.rs');
+  await expect(page.locator('[data-testid="viewer-host"] pre.shiki')).toBeVisible();
+  const top = () => page.locator('[data-testid="viewer-host"] pre.shiki').evaluate((p) => p.parentElement!.scrollTop);
+  expect(await top()).toBe(0);
+  await page.evaluate(() => (window as any).__handle.scroll(1));
+  await expect.poll(top).toBeGreaterThan(40);
+  await page.evaluate(() => (window as any).__handle.scroll(-1));
+  await expect.poll(top).toBe(0);
+});
+
 test('code: a very large file skips highlighting and still opens', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('file-input').setInputFiles({ name: 'big.json', mimeType: 'application/json', buffer: Buffer.from('{"a":1}\n'.repeat(200_000)) });
