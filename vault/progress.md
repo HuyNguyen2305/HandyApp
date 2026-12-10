@@ -11,7 +11,7 @@ Read this first in every session. It says which step we are on, what to do next 
 
 ## How to work a step
 
-**Review rule:** after every 3 steps, run `ponytail-review` and `/code-review` on the diff since the last review and fix the findings. Steps 2-4 are reviewed. Steps 5-7 are next, after Step 7.
+**Review rule:** after every 3 steps, run `ponytail-review` and `/code-review` on the diff since the last review and fix the findings. Steps 2-4 and 5-7 are reviewed. The next review is after the third Phase 2 step.
 
 1. Read that step's "Task N" section in the plan.
 2. Write the failing test first and run it to watch it fail.
@@ -45,7 +45,7 @@ Read this first in every session. It says which step we are on, what to do next 
 - [x] **Step 7: Settings panel and profile.**
   - Files: `src/settings/profile.ts`, `src/ui/SettingsPanel.tsx`.
   - Done-test: the defaults are right. Save→load and export→import round-trip. Importing `{version:2}` or bad JSON throws and leaves the stored profile unchanged. The Desktop/Projector buttons set `aria-pressed`.
-- [ ] **Phase 1 wrap-up.**
+- [x] **Phase 1 wrap-up.** Done; merged. Cloudflare Pages is still optional and open.
   - A full `ponytail-audit`.
   - Connect Cloudflare Pages (build `npm run build`, output `dist`).
   - Merge the work into `main` through one pull request from the current step branch. `origin/main` has the merge commit of PR #4, so merge `origin/main` into the branch first. `phase-1` is stale and is not used.
