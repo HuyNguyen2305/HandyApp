@@ -72,6 +72,7 @@ export function App() {
             onRemove={store.remove}
             onAddFiles={openFiles}
             onPasteLink={() => setPasting(true)}
+            onOpenSettings={() => setSettings(true)}
           />
         )}
         <ViewerHost ref={host} item={selected} onHandle={setHandle} />

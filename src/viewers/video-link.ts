@@ -22,13 +22,15 @@ async function youtube(box: HTMLElement, link: VideoLink, blocked: () => void): 
   box.append(target);
   const subs = new Set<() => void>();
   let yt: any;
-  await new Promise<void>((ok) => {
+  await new Promise<void>((ok, fail) => {
+    const timer = setTimeout(() => { yt?.destroy?.(); fail(new Error('YouTube player did not start')); }, 10_000);
+    const done = () => { clearTimeout(timer); ok(); };
     yt = new (window as any).YT.Player(target, {
       width: '100%', height: '100%', videoId: link.id,
       playerVars: { start: link.startSeconds ?? 0, rel: 0 },
       events: {
-        onReady: () => ok(),
-        onError: (e: { data: number }) => { if (e.data === 101 || e.data === 150) blocked(); ok(); },
+        onReady: done,
+        onError: (e: { data: number }) => { if (e.data === 101 || e.data === 150) blocked(); done(); },
         onStateChange: () => subs.forEach((f) => f()),
       },
     });
@@ -49,7 +51,7 @@ async function vimeo(box: HTMLElement, link: VideoLink): Promise<Player> {
   let t = 0, d = 0;
   const subs = new Set<() => void>();
   p.on('timeupdate', (e) => { t = e.seconds; d = e.duration; subs.forEach((f) => f()); });
-  d = await p.getDuration();
+  try { d = await p.getDuration(); } catch (e) { void p.destroy(); throw e; } // private or deleted video
   return {
     time: () => t, duration: () => d,
     seek: (s) => void p.setCurrentTime(s),

@@ -123,8 +123,86 @@ test('settings: Projector choice persists across a reload', async ({ page }) => 
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Projector' }).click();
   await expect(page.getByRole('button', { name: 'Projector' })).toHaveAttribute('aria-pressed', 'true');
-  await page.waitForTimeout(200); // let the IndexedDB write finish
+  await expect.poll(() => page.evaluate(() => new Promise<unknown>((ok) => {
+    const r = indexedDB.open('hand-remote');
+    r.onsuccess = () => { const g = r.result.transaction('profile').objectStore('profile').get('current'); g.onsuccess = () => { r.result.close(); ok(g.result?.view); }; };
+  }))).toBe('projector');
   await page.reload();
   await page.getByRole('button', { name: 'Settings' }).click();
   await expect(page.getByRole('button', { name: 'Projector' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('epub: chapter paths with ../ open, and a book cannot reach the internet', async ({ page }) => {
+  let hits = 0;
+  await page.route('https://tracker.test/**', (r) => { hits++; return r.fulfill({ status: 200, body: '' }); });
+  await open(page, 'nested.epub');
+  const h1 = page.frameLocator('[data-testid="viewer-host"] iframe').locator('h1');
+  await expect(h1).toHaveText('Chapter One');
+  await page.waitForTimeout(300);
+  expect(hits).toBe(0);
+});
+
+test('epub: quick presses always end on the chapter the footer shows', async ({ page }) => {
+  await open(page, 'nested.epub');
+  const footer = page.getByTestId('footer');
+  await expect(footer).toContainText('1 / 3');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(footer).toContainText('3 / 3');
+  await expect(page.frameLocator('[data-testid="viewer-host"] iframe').locator('h1')).toHaveText('Chapter Three');
+});
+
+test('code: after scrolling by hand, the label follows the scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 320 });
+  await open(page, 'sample.rs');
+  await expect(page.getByTestId('footer')).toContainText('fn 1 / 4');
+  await page.locator('[data-testid="viewer-host"] pre.shiki').evaluate((p) => { p.parentElement!.scrollTop = 1e6; });
+  await expect(page.getByTestId('footer')).not.toContainText('fn 1 / 4');
+});
+
+test('code: a very large file skips highlighting and still opens', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('file-input').setInputFiles({ name: 'big.json', mimeType: 'application/json', buffer: Buffer.from('{"a":1}\n'.repeat(200_000)) });
+  await expect(page.locator('[data-testid="viewer-host"] pre')).toBeVisible();
+  await expect(page.locator('[data-testid="viewer-host"] pre.shiki')).toHaveCount(0);
+});
+
+test('code: top-level arrow functions count as functions', async ({ page }) => {
+  await page.goto('/');
+  const src = 'export const a = () => 1;\nconst b = async (x: number) => x;\nexport default function c() {}\nconst d = 5;\n';
+  await page.getByTestId('file-input').setInputFiles({ name: 'x.ts', mimeType: 'text/plain', buffer: Buffer.from(src) });
+  await expect(page.getByTestId('footer')).toContainText('fn 1 / 3');
+});
+
+test('settings can be opened while a file is open', async ({ page }) => {
+  await open(page, 'sample.pdf');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
+});
+
+test('keys do not move pages or go full screen behind a dialog', async ({ page }) => {
+  await open(page, 'sample.pdf');
+  await expect(page.getByTestId('footer')).toContainText('1 / 3');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Projector' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('f');
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
+  expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('footer')).toContainText('1 / 3');
+});
+
+test('video link: a YouTube player that never gets ready falls back instead of hanging', async ({ page }) => {
+  await page.clock.install();
+  await page.route('https://www.youtube.com/iframe_api', (r) => r.fulfill({
+    contentType: 'text/javascript',
+    body: `window.YT={Player:function(){}};setTimeout(function(){window.onYouTubeIframeAPIReady()})`,
+  }));
+  await paste(page, 'https://youtu.be/abc123XYZ_-');
+  // Step the fake clock until the 10 s start-up limit passes (the player is created a moment after the click).
+  await expect(async () => {
+    await page.clock.runFor(2_000);
+    await expect(page.getByTestId('viewer-host')).toContainText("Can't preview this file", { timeout: 200 });
+  }).toPass();
 });

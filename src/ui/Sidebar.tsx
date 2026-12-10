@@ -10,9 +10,10 @@ type Props = {
   onRemove: (id: string) => void;
   onAddFiles: (files: File[]) => void;
   onPasteLink: () => void;
+  onOpenSettings: () => void;
 };
 
-export function Sidebar({ items, selectedId, collapsed, onToggle, onSelect, onRemove, onAddFiles, onPasteLink }: Props) {
+export function Sidebar({ items, selectedId, collapsed, onToggle, onSelect, onRemove, onAddFiles, onPasteLink, onOpenSettings }: Props) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <aside
@@ -47,6 +48,9 @@ export function Sidebar({ items, selectedId, collapsed, onToggle, onSelect, onRe
       </button>
       <button className="btn btn-secondary" aria-label="Paste a video link" onClick={onPasteLink} style={{ padding: 0 }}>
         {collapsed ? '▶' : 'Paste a video link'}
+      </button>
+      <button className="btn btn-secondary" aria-label="Settings" onClick={onOpenSettings} style={{ padding: 0 }}>
+        {collapsed ? '⚙' : 'Settings'}
       </button>
       <input ref={input} type="file" multiple hidden data-testid="file-input" onChange={(e) => { onAddFiles(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
     </aside>

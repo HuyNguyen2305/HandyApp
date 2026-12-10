@@ -1,4 +1,4 @@
-import { openDB } from 'idb';
+import { openDB, type IDBPDatabase } from 'idb';
 
 export type Profile = { version: 1; view: 'desktop' | 'projector'; cameraId: string | null; sidebarOpen: boolean };
 
@@ -6,7 +6,10 @@ export const defaultProfile: Profile = { version: 1, view: 'desktop', cameraId: 
 
 export class ProfileImportError extends Error {}
 
-const db = () => openDB('hand-remote', 1, { upgrade: (d) => d.createObjectStore('profile') });
+async function withDb<T>(use: (d: IDBPDatabase) => Promise<T>): Promise<T> {
+  const d = await openDB('hand-remote', 1, { upgrade: (u) => { u.createObjectStore('profile'); } });
+  try { return await use(d); } finally { d.close(); }
+}
 
 // Returns the cleaned profile, or null when the shape or version is wrong.
 function parse(x: any): Profile | null {
@@ -16,11 +19,11 @@ function parse(x: any): Profile | null {
 }
 
 export async function loadProfile(): Promise<Profile> {
-  return parse(await (await db()).get('profile', 'current')) ?? defaultProfile;
+  return parse(await withDb((d) => d.get('profile', 'current'))) ?? defaultProfile;
 }
 
 export async function saveProfile(p: Profile): Promise<void> {
-  await (await db()).put('profile', p, 'current');
+  await withDb((d) => d.put('profile', p, 'current'));
 }
 
 export async function exportProfile(): Promise<Blob> {
