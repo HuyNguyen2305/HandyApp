@@ -19,7 +19,7 @@ class FakeWorker {
   emit(data: unknown) { this.onmessage?.({ data }); }
 }
 
-function setup(opts: { media?: () => Promise<unknown>; init?: (w: FakeWorker) => void; play?: () => Promise<void>; now?: () => number } = {}) {
+function setup(opts: { media?: () => Promise<unknown>; init?: (w: FakeWorker) => void; play?: () => Promise<void>; now?: () => number; grab?: () => Promise<ImageBitmap> } = {}) {
   const tracks: FakeTrack[] = [];
   const workers: FakeWorker[] = [];
   let frameCb: (() => void) | null = null;
@@ -28,7 +28,7 @@ function setup(opts: { media?: () => Promise<unknown>; init?: (w: FakeWorker) =>
     getUserMedia: media,
     createWorker: () => { const w = new FakeWorker(opts.init ?? ((x) => x.emit({ type: 'ready' }))); workers.push(w); return w; },
     createVideo: () => ({ srcObject: null, videoWidth: 640, videoHeight: 480, play: opts.play ?? (async () => {}), requestVideoFrameCallback: (cb: () => void) => { frameCb = cb; return 1; }, cancelVideoFrameCallback: () => { frameCb = null; } }),
-    grab: async () => ({ close() {} }) as ImageBitmap,
+    grab: opts.grab ?? (async () => ({ close() {} }) as ImageBitmap),
     now: opts.now ?? (() => 0),
   } as unknown as TrackerDeps;
   const tracker = createTracker(deps);
@@ -118,6 +118,23 @@ describe('tracker', () => {
       workers[0].emit({ type: 'hands', time: sent, hands: [] });
     }
     expect(tracker.stats().cameraFps).toBeCloseTo(7.5, 0);
+  });
+  // Review 2026-12-10: the camera count only ran between grabs, so a slow grab or a hidden tab read as a dark room.
+  it('counts every camera frame while a slow grab is still pending', async () => {
+    let clock = 0;
+    const { tracker, tick } = setup({ now: () => clock, grab: () => new Promise<ImageBitmap>(() => {}) });
+    await tracker.start(opts);
+    for (let i = 0; i < 20; i++) { clock += 33; await tick(); }
+    expect(tracker.stats().cameraFps).toBeCloseTo(30, 0);
+  });
+  it('a long gap (the tab was hidden) does not pull the camera count down', async () => {
+    let clock = 0;
+    const { tracker, tick } = setup({ now: () => clock });
+    await tracker.start(opts);
+    for (let i = 0; i < 20; i++) { clock += 33; await tick(); }
+    clock += 10_000; await tick();
+    clock += 33; await tick();
+    expect(tracker.stats().cameraFps).toBeCloseTo(30, 0);
   });
   it('sends one frame at a time and turns the worker reply into a HandFrame', async () => {
     const { tracker, workers, tick } = setup();

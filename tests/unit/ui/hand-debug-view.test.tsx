@@ -45,7 +45,7 @@ it('says plainly when the camera has slowed down, which a dark room causes', asy
   document.body.append(el);
   const root = createRoot(el);
   await act(async () => root.render(<HandDebugView tracker={tracker} profile={defaultProfile} />));
-  expect(el.textContent).toContain('The camera is sending only 8 frames a second');
+  expect(el.textContent).toContain('The camera has slowed down');
   expect(el.textContent).toContain('too dark');
   await act(async () => root.unmount());
 });

@@ -105,14 +105,14 @@ export function createTracker(deps: TrackerDeps = realDeps): Tracker {
     current.video = video;
     const onFrame = async () => {
       if (my !== gen || !current) return;
-      const now = deps.now();
-      if (lastCamera) stats.cameraFps = ease(stats.cameraFps, 1000 / Math.max(1, now - lastCamera));
+      current.loopId = video.requestVideoFrameCallback(onFrame); // first, so a slow grab does not skip camera frames
+      const now = deps.now(), gap = now - lastCamera;
+      if (lastCamera && gap < 1000) stats.cameraFps = ease(stats.cameraFps, 1000 / Math.max(1, gap)); // a longer gap is a hidden tab, not the camera
       lastCamera = now;
       if (!document.hidden && !busy) { // one frame in flight at a time; none while the tab is hidden
         busy = true;
         try { const bitmap = await deps.grab(video); worker.postMessage({ type: 'frame', bitmap, time: deps.now() }, [bitmap]); } catch { busy = false; }
       }
-      if (my === gen && current) current.loopId = video.requestVideoFrameCallback(onFrame);
     };
     current.loopId = video.requestVideoFrameCallback(onFrame);
     setStatus('running');

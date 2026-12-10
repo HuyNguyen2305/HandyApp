@@ -38,6 +38,7 @@ const describe = (f: HandFrame['hands'][number]) => {
 // Opening it starts the camera; closing it stops the camera, unless gestures are on and the app is using it.
 export function HandDebugView({ tracker, profile }: { tracker: Tracker; profile: Profile }) {
   const video = useRef<HTMLVideoElement>(null), canvas = useRef<HTMLCanvasElement>(null);
+  const slowRef = useRef(false);
   const [status, setStatus] = useState<TrackerStatus>(tracker.status());
   const keep = useRef(profile.gestures); // read at close time, so flipping the switch while open counts
   keep.current = profile.gestures;
@@ -57,6 +58,9 @@ export function HandDebugView({ tracker, profile }: { tracker: Tracker; profile:
   useEffect(() => tracker.setReach(reach), [tracker, reach]);
 
   const running = status === 'running';
+  // On below SLOW_CAMERA_FPS, off again a little above it, so a camera hovering near the line does not make the warning flicker.
+  const cameraFps = tracker.stats().cameraFps;
+  const slow = (slowRef.current = cameraFps > 0 && cameraFps < (slowRef.current ? SLOW_CAMERA_FPS + 3 : SLOW_CAMERA_FPS));
   const note = MESSAGE[status] ?? (status === 'error' ? `Something went wrong with the camera or tracking${detail ? `: ${detail}` : ''}.` : null);
   return (
     <div data-testid="hand-debug" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -64,15 +68,15 @@ export function HandDebugView({ tracker, profile }: { tracker: Tracker; profile:
         <video ref={video} autoPlay muted playsInline width={W} height={H} style={{ position: 'absolute', inset: 0, transform: 'scaleX(-1)' }} />
         <canvas ref={canvas} width={W} height={H} style={{ position: 'absolute', inset: 0 }} />
       </div>
-      {note && <span role="status" style={{ color: 'var(--muted)', fontSize: 14 }}>{note}</span>}
-      {running && <span data-testid="hand-stats" style={{ fontSize: 14, color: 'var(--muted)' }}>{statsLine(tracker.stats())}</span>}
-      {running && tracker.stats().cameraFps > 0 && tracker.stats().cameraFps < SLOW_CAMERA_FPS && (
-        <span role="status" style={{ fontSize: 14, color: 'var(--text-2)' }}>
-          The camera is sending only {Math.round(tracker.stats().cameraFps)} frames a second, usually because the room is too dark. More light on your hands makes gestures faster and easier to see.
+      {note && <span role="status" style={{ color: 'var(--muted)', fontSize: 'var(--fs-small)' }}>{note}</span>}
+      {running && <span data-testid="hand-stats" style={{ fontSize: 'var(--fs-small)', color: 'var(--muted)' }}>{statsLine(tracker.stats())}</span>}
+      {running && slow && (
+        <span role="status" style={{ fontSize: 'var(--fs-small)', color: 'var(--text-2)' }}>
+          The camera has slowed down, usually because the room is too dark. More light on your hands makes gestures faster and easier to see.
         </span>
       )}
       {running && (
-        <div style={{ fontSize: 14, color: 'var(--text-2)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <div style={{ fontSize: 'var(--fs-small)', color: 'var(--text-2)', display: 'flex', flexDirection: 'column', gap: 4 }}>
           {frame?.hands.length ? frame.hands.map((h) => <span key={h.side}>{describe(h)}</span>) : <span>No hands</span>}
         </div>
       )}
