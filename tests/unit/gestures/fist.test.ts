@@ -145,9 +145,16 @@ describe('fist recognizer: full screen by changing hand', () => {
     expect(fs(brief)).toEqual([]);
   });
 
-  it('toggling on and then off again works', () => {
+  // Changed 2026-12-10: closing straight after opening is the hand relaxing (the user's rule), so the hand leaves the camera in between.
+  it('toggling on and then off again works once the hand has left the camera in between', () => {
+    const a = setup();
+    const ev = [...run(a.f, 0, 400, pose(fist), a.feed), ...run(a.f, 433, 1000, pose(openPalm), a.feed), ...run(a.f, 1033, 1400, () => [], a.feed),
+      ...run(a.f, 1433, 2000, pose(openPalm), a.feed), ...run(a.f, 2033, 3000, pose(fist), a.feed)];
+    expect(fs(ev)).toEqual([true, false]);
+  });
+  it('closing the hand straight after it opened into full screen does not leave full screen', () => {
     const a = setup();
     const ev = [...run(a.f, 0, 400, pose(fist), a.feed), ...run(a.f, 433, 1000, pose(openPalm), a.feed), ...run(a.f, 1033, 2000, pose(fist), a.feed)];
-    expect(fs(ev)).toEqual([true, false]);
+    expect(fs(ev)).toEqual([true]);
   });
 });

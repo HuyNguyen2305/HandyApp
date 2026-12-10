@@ -15,8 +15,10 @@ const isFist = (f: Fingers) => f.index === 'curled' && f.middle === 'curled' && 
 const isPalm = (f: Fingers) => f.index === 'extended' && f.middle === 'extended' && f.ring === 'extended' && f.pinky === 'extended';
 const far = (a: Pt, b: Pt, d: number) => Math.hypot(a.x - b.x, a.y - b.y) > d;
 const copy = (p: Pt): Pt => ({ x: p.x, y: p.y });
-// A stretch of frames in one pose; a flicker shorter than POSE_RUN_GAP_S does not break it.
-type Run = { since: number; last: number };
+// A stretch of frames in one pose; a flicker shorter than POSE_RUN_GAP_S does not break it. spent: this stretch already did a gesture
+// (full screen on or off, play/pause), so the hand relaxing out of it is not read as the opposite gesture (the user, 2026-12-10).
+// A new stretch, after the hand leaves the camera or makes another shape, starts fresh.
+type Run = { since: number; last: number; spent?: true };
 const extend = <R extends Run>(run: R | null, t: number): R | Run => (run && t - run.last <= POSE_RUN_GAP_S ? { ...run, last: t } : { since: t, last: t });
 const heldAndRecent = (run: Run | null, t: number) => run !== null && run.last - run.since >= POSE_HOLD_S && t - run.last <= POSE_CHANGE_S;
 
@@ -25,8 +27,7 @@ const heldAndRecent = (run: Run | null, t: number) => run !== null && run.last -
 export function fistRecognizer(pair: PairState = { until: -Infinity }): Recognizer {
   const slots: Partial<Record<Side, Slot>> = {};
   const palmAt: Partial<Record<Side, number>> = {}; // when each hand was last an open palm
-  // played: this fist already played or paused, so opening it is the end of that gesture, not "full screen on"
-  const palmRun: Partial<Record<Side, Run>> = {}, fistRun: Partial<Record<Side, Run & { still: number; played?: true }>> = {};
+  const palmRun: Partial<Record<Side, Run>> = {}, fistRun: Partial<Record<Side, Run & { still: number }>> = {};
   const closing: Partial<Record<Side, true>> = {}; // palm -> fist seen, waiting for the fist to hold still before it counts as "leave full screen"
   return {
     update(frame) {
@@ -42,7 +43,7 @@ export function fistRecognizer(pair: PairState = { until: -Infinity }): Recogniz
             palmRun[side] = extend(palmRun[side] ?? null, t);
             // A fist that was held still, then an open palm: full screen on. A fist that was panning does not count.
             const f = fistRun[side];
-            if (f && !f.played && f.still >= POSE_HOLD_S && heldAndRecent(f, t)) { events.push({ type: 'fullscreen', on: true }); delete fistRun[side]; }
+            if (f && !f.spent && f.still >= POSE_HOLD_S && heldAndRecent(f, t)) { events.push({ type: 'fullscreen', on: true }); delete fistRun[side]; palmRun[side]!.spent = true; }
           }
           continue;
         }
@@ -56,12 +57,12 @@ export function fistRecognizer(pair: PairState = { until: -Infinity }): Recogniz
         const moved = far(at, s.stillRef, FIST_STILL_RADIUS);
         if (moved) { s.stillRef = copy(at); s.stillSince = t; if (!s.armed) { s.armed = true; s.ref = copy(at); } }
         fistRun[side] = { ...extend(fistRun[side] ?? null, t), still: t - s.stillSince };
-        if (s.fired) fistRun[side]!.played = true;
+        if (s.fired) fistRun[side]!.spent = true;
         // A palm, then a fist that holds still: full screen off. Grabbing the content right away (moving) is a pan instead.
-        if (!closing[side] && heldAndRecent(palmRun[side] ?? null, t)) { closing[side] = true; delete palmRun[side]; }
+        if (!closing[side] && !palmRun[side]?.spent && heldAndRecent(palmRun[side] ?? null, t)) { closing[side] = true; delete palmRun[side]; }
         if (closing[side]) {
           if (moved) delete closing[side];
-          else if (t - s.stillSince >= POSE_HOLD_S) { events.push({ type: 'fullscreen', on: false }); delete closing[side]; }
+          else if (t - s.stillSince >= POSE_HOLD_S) { events.push({ type: 'fullscreen', on: false }); delete closing[side]; fistRun[side]!.spent = true; }
         }
         // Measured from the last pan, so slow movement adds up and a trembling hand does not pan.
         if (s.armed && far(at, s.ref, FIST_MOVE)) {

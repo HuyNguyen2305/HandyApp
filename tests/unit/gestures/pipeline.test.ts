@@ -3,18 +3,30 @@ import { createHandModel } from '../../../src/hands/hand-model';
 import { createGestureEngine } from '../../../src/gestures/engine';
 import type { GestureEvent } from '../../../src/gestures/types';
 import type { Landmark } from '../../../src/hands/types';
-import { fist, openPalm, pinch, point } from '../hands/synthetic';
+import { fist, hand, openPalm, pinch, point } from '../hands/synthetic';
 
 // The whole chain the app runs: MediaPipe-shaped hands -> hand model (mirror, smoothing) -> describer (finger debounce) -> engine.
 // The recognizer tests skip the smoothing and the debounce; these do not, so timing problems between them fail here.
-function chain(fps: number, pose: (t: number) => Landmark[], until: number): GestureEvent[] {
+// pose: one hand, or null when the hand is out of view; or a list of hands for two.
+function chain(fps: number, pose: (t: number) => Landmark[] | Landmark[][] | null, until: number): GestureEvent[] {
   const model = createHandModel(), describer = createDescriber(), engine = createGestureEngine(), out: GestureEvent[] = [];
   for (let t = 0; t <= until; t += 1000 / fps) {
-    const raw = [{ label: 'Left' as const, score: 0.9, landmarks: pose(t).map((p) => ({ ...p, x: 1 - p.x })) }]; // unmirrored, as the camera sees it
+    const p = pose(t), hands = !p ? [] : Array.isArray(p[0]) ? (p as Landmark[][]) : [p as Landmark[]];
+    const raw = hands.map((lm, i) => ({ label: (i ? 'Right' : 'Left') as 'Left' | 'Right', score: 0.9, landmarks: lm.map((q) => ({ ...q, x: 1 - q.x })) })); // unmirrored, as the camera sees it
     out.push(...engine.update(describer.describe(model.update(raw, t, 0), t)));
   }
   return out.filter((e) => e.type !== 'pointer' && e.type !== 'pointer-lost');
 }
+// Moves from a to b between from and to (ms), and stays.
+const ramp = (t: number, from: number, to: number, a: number, b: number) => a + (b - a) * Math.min(1, Math.max(0, (t - from) / (to - from)));
+// Index and middle out; `gap` 0.4 is relaxed, 0.9 spread.
+const twoFingers = (gap: number): Landmark[] => {
+  const lm = hand({ thumb: 'curled', fingers: { index: 'extended', middle: 'extended', ring: 'curled', pinky: 'curled' } });
+  for (const i of [6, 7, 8]) lm[i] = { ...lm[i], x: lm[i].x + (0.33 - gap) * 0.2 };
+  return lm;
+};
+const zooms = (ev: GestureEvent[]) => ev.flatMap((e) => (e.type === 'zoom' ? [e.factor > 1 ? 'in' : 'out'] : []));
+const screens = (ev: GestureEvent[]) => ev.flatMap((e) => (e.type === 'fullscreen' ? [e.on ? 'on' : 'off'] : []));
 const types = (ev: GestureEvent[]) => ev.map((e) => e.type);
 
 it.each([30, 20])('a normal swipe at %i frames per second is recognised through the whole chain', (fps) => {
@@ -63,4 +75,48 @@ it('a trembling hand held half-pinched neither clicks nor drags', () => {
   expect(types(pressed)).toEqual([]);
   const idle = chain(30, (t) => shake(t < 1000 ? point() : pinch(0.45), t), 4000);
   expect(types(idle)).toEqual([]);
+});
+
+// The user, 2026-12-10: an expanding motion gives the hand a chance to contract afterwards, and that must not be read.
+// Once a zoom or a full-screen change goes one way, the other way is ignored until the hand changes shape or leaves the camera.
+describe('the hand relaxing after a gesture is not read as the opposite gesture', () => {
+  it('spreading two fingers zooms in; letting them come back together does not zoom out (or scroll)', () => {
+    const ev = chain(30, (t) => twoFingers(t < 1600 ? ramp(t, 1000, 1300, 0.4, 0.9) : ramp(t, 1600, 1900, 0.9, 0.4)), 2600);
+    expect(zooms(ev)).toContain('in');
+    expect(zooms(ev)).not.toContain('out');
+    expect(types(ev)).not.toContain('scroll');
+  });
+  it('spreading again after relaxing zooms in again', () => {
+    const gap = (t: number) => (t < 1600 ? ramp(t, 1000, 1300, 0.4, 0.9) : t < 2200 ? ramp(t, 1600, 1900, 0.9, 0.4) : ramp(t, 2200, 2500, 0.4, 0.9));
+    const ev = chain(30, (t) => twoFingers(gap(t)), 3000);
+    expect(zooms(ev).filter((z) => z === 'in').length).toBeGreaterThanOrEqual(2);
+    expect(zooms(ev)).not.toContain('out');
+  });
+  it('closing the fingers zooms out; letting them open again does not zoom in', () => {
+    const ev = chain(30, (t) => twoFingers(t < 1600 ? ramp(t, 1000, 1300, 0.9, 0.4) : ramp(t, 1600, 1900, 0.4, 0.9)), 2600);
+    expect(zooms(ev)).toContain('out');
+    expect(zooms(ev)).not.toContain('in');
+  });
+  it('after the hand leaves the camera, the other way works again', () => {
+    const ev = chain(30, (t) => (t < 2000 ? twoFingers(t < 1600 ? ramp(t, 1000, 1300, 0.4, 0.9) : ramp(t, 1600, 1900, 0.9, 0.4)) : t < 2400 ? null : twoFingers(ramp(t, 2800, 3100, 0.9, 0.4))), 3600);
+    expect(zooms(ev)).toContain('in');
+    expect(zooms(ev)).toContain('out');
+  });
+  it('two fists moving apart zoom in; bringing them back together does not zoom out', () => {
+    const ev = chain(30, (t) => { const half = t < 1600 ? ramp(t, 1000, 1300, 0.1, 0.25) : ramp(t, 1600, 1900, 0.25, 0.1); return [fist({ x: 0.5 - half }), fist({ x: 0.5 + half })]; }, 2600);
+    expect(zooms(ev)).toContain('in');
+    expect(zooms(ev)).not.toContain('out');
+  });
+  it('fist to palm turns full screen on; closing the hand again later does not turn it off', () => {
+    const ev = chain(30, (t) => (t < 500 ? fist() : t < 2000 ? openPalm() : fist()), 3200);
+    expect(screens(ev)).toEqual(['on']);
+  });
+  it('palm to fist turns full screen off; opening the hand again later does not turn it on', () => {
+    const ev = chain(30, (t) => (t < 1000 ? openPalm() : t < 3000 ? fist() : openPalm()), 3600);
+    expect(screens(ev)).toEqual(['off']);
+  });
+  it('after full screen on, lowering the hand and then palm to fist turns it off', () => {
+    const ev = chain(30, (t) => (t < 500 ? fist() : t < 1000 ? openPalm() : t < 1500 ? null : t < 2200 ? openPalm() : fist()), 3200);
+    expect(screens(ev)).toEqual(['on', 'off']);
+  });
 });
