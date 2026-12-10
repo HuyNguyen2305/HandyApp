@@ -18,3 +18,7 @@ export const SWIPE_COOLDOWN_S = 0.6; // after a swipe, the return stroke is igno
 // Two-finger scroll (index and middle out, the rest curled): vertical travel of the fingertips.
 export const SCROLL_GAIN = 2; // list distance per fingertip distance, in screen heights
 export const SCROLL_DEADBAND = 0.002; // distance from the last scroll before a new one, ignores jitter
+
+// Zoom: index and middle spreading (one hand), or both fists moving apart.
+export const ZOOM_DEADBAND = 0.03; // change of the gap, as a ratio of the last zoom, before a new zoom
+export const ZOOM_HOLD_S = 0.4; // after a zoom the hand stays claimed this long, so a pause does not turn into a scroll

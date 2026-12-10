@@ -35,6 +35,12 @@ describe('dispatcher', () => {
     expect(list.scrollBy).toHaveBeenCalledTimes(1);
   });
 
+  it('zoom events zoom the viewer by the factor', () => {
+    const { handle, dispatch } = setup();
+    dispatch({ type: 'zoom', factor: 1.2 });
+    expect(handle.zoom).toHaveBeenCalledWith(1.2);
+  });
+
   it('swipes change file or scroll', () => {
     const { handle, dispatch } = setup();
     dispatch({ type: 'swipe', hand: 'right', dir: 'right' });

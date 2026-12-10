@@ -1,13 +1,14 @@
 import type { GestureEvent, Recognizer } from './types';
 import type { HandFrame } from '../hands/types';
 import { pinchRecognizer } from './pinch';
+import { spreadRecognizer, twoFistZoomRecognizer } from './spread';
 import { pointerRecognizer } from './pointer';
 import { swipeRecognizer } from './swipe';
 import { twoFingerScrollRecognizer } from './scroll';
 
 // Priority order: the first recognizer decides first and can hide a hand from the rest.
 export function defaultRecognizers(): Recognizer[] {
-  return [pinchRecognizer(), twoFingerScrollRecognizer(), swipeRecognizer(), pointerRecognizer()];
+  return [twoFistZoomRecognizer(), pinchRecognizer(), spreadRecognizer(), twoFingerScrollRecognizer(), swipeRecognizer(), pointerRecognizer()];
 }
 
 export function createGestureEngine(recognizers: Recognizer[] = defaultRecognizers()) {

@@ -30,6 +30,7 @@ export function createDispatcher({ handle, layer }: DispatchDeps): (e: GestureEv
       case 'pointer-lost':
         if (pointing?.hand === e.hand) { pointing = null; before = null; layer(null, null); }
         break;
+      case 'zoom': h?.zoom(e.factor); break;
       case 'choose': (targetAt(e.x, e.y) as HTMLElement | null)?.click(); break;
       case 'open': { const t = targetAt(e.x, e.y); if (t) { (t as HTMLElement).click(); fire(t, 'dblclick'); } break; }
       case 'options': { const t = targetAt(e.x, e.y); if (t) fire(t, 'contextmenu'); break; }
