@@ -24,3 +24,21 @@ it('draws a hidden-from-readers dot at the pointer and a ring on the highlighted
   expect(el.querySelector('[data-testid="gesture-dot"]')).toBeNull();
   act(() => root.unmount());
 });
+
+it('shows the hand shapes it sees (or that it sees none) and names the last gesture in a status message', async () => {
+  const el = document.createElement('div');
+  document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => root.render(<GestureLayer pointer={null} highlight={null} poses={[{ hand: 'left', name: 'Fist' }, { hand: 'right', name: 'Open hand' }]} label="Play / pause" />));
+  expect(el.querySelector('[data-testid="gesture-hands"]')?.textContent).toBe('FistOpen hand');
+  const status = el.querySelector('[role="status"]') as HTMLElement;
+  expect(status.textContent).toBe('Play / pause');
+  expect(status.closest('[aria-hidden="true"]')).toBeNull(); // readable, unlike the dot
+  await act(async () => root.render(<GestureLayer pointer={null} highlight={null} poses={[]} label={null} />));
+  expect(el.querySelector('[data-testid="gesture-hands"]')?.textContent).toBe('No hand in view');
+  expect(el.querySelector('[role="status"]')?.textContent).toBe('');
+  await act(async () => root.render(<GestureLayer pointer={null} highlight={null} poses={null} label={null} />)); // gestures off
+  expect(el.querySelector('[data-testid="gesture-hands"]')).toBeNull();
+  expect(el.querySelector('[role="status"]')).toBeNull(); // nothing to say while gestures are off
+  act(() => root.unmount());
+});

@@ -7,6 +7,7 @@ import { createTracker, type TrackerStatus } from './hands/tracker';
 import { createGestureEngine } from './gestures/engine';
 import { createAim } from './ui/aim';
 import { AimLayer } from './ui/AimLayer';
+import { labelFor, poseOf } from './ui/feedback';
 import { createDispatcher } from './ui/dispatch';
 import { defaultProfile, loadProfile, saveProfile, type Profile } from './settings/profile';
 import { PasteLinkDialog } from './ui/PasteLinkDialog';
@@ -101,8 +102,12 @@ export function App() {
     const engine = createGestureEngine();
     const offStatus = tracker.onStatus((s) => { const m = CAMERA_NOTICE[s]; if (m) setNotice(m); });
     void tracker.start({ deviceId: profile.cameraId, reach });
-    const off = tracker.onFrame((f) => engine.update(f).forEach(dispatch));
-    return () => { off(); offStatus(); if (!(settingsOpen.current && !gesturesNow.current)) tracker.stop(); aim.set(null, null); }; // switched off with Settings open: its camera preview stops it when it closes
+    const off = tracker.onFrame((f) => {
+      aim.seen(f.hands.map((h) => ({ hand: h.side, name: poseOf(h) })));
+      for (const e of engine.update(f)) { dispatch(e); const label = labelFor(e); if (label) aim.say(label); }
+    });
+    aim.seen([]);
+    return () => { off(); offStatus(); if (!(settingsOpen.current && !gesturesNow.current)) tracker.stop(); aim.set(null, null); aim.seen(null); }; // switched off with Settings open: its camera preview stops it when it closes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tracker, aim, dispatch, profile.gestures, profile.cameraId]);
 
