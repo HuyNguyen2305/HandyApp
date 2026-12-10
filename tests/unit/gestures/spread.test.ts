@@ -37,6 +37,7 @@ describe('two-finger spread zoom', () => {
     const r = spreadRecognizer(), { f } = one(r);
     r.update(f.at(0, [{ side: 'right', landmarks: spaced(0.5) }]));
     expect(r.update(f.at(33, [{ side: 'right', landmarks: spaced(0.7) }])).owns).toEqual(['right']);
+    for (let t = 66; t < 800; t += 33) r.update(f.at(t, [{ side: 'right', landmarks: spaced(0.7) }])); // a big jump is caught up over a few frames
     expect(r.update(f.at(800, [{ side: 'right', landmarks: spaced(0.7) }])).owns).toEqual([]);
   });
 

@@ -87,34 +87,12 @@ it('a trembling hand held half-pinched neither clicks nor drags', () => {
 });
 
 // The user, 2026-12-10: an expanding motion gives the hand a chance to contract afterwards, and that must not be read.
-// Once a zoom or a full-screen change goes one way, the other way is ignored until the hand changes shape or leaves the camera.
+// For full screen, the other change is ignored until the hand changes shape or leaves the camera (zoom is one smooth adjustment instead).
 describe('the hand relaxing after a gesture is not read as the opposite gesture', () => {
-  it('spreading two fingers zooms in; letting them come back together does not zoom out (or scroll)', () => {
-    const ev = chain(30, (t) => twoFingers(t < 1600 ? ramp(t, 1000, 1300, 0.4, 0.9) : ramp(t, 1600, 1900, 0.9, 0.4)), 2600);
-    expect(zooms(ev)).toContain('in');
-    expect(zooms(ev)).not.toContain('out');
-    expect(types(ev)).not.toContain('scroll');
-  });
-  it('spreading again after relaxing zooms in again', () => {
-    const gap = (t: number) => (t < 1600 ? ramp(t, 1000, 1300, 0.4, 0.9) : t < 2200 ? ramp(t, 1600, 1900, 0.9, 0.4) : ramp(t, 2200, 2500, 0.4, 0.9));
-    const ev = chain(30, (t) => twoFingers(gap(t)), 3000);
-    expect(zooms(ev).filter((z) => z === 'in').length).toBeGreaterThanOrEqual(2);
-    expect(zooms(ev)).not.toContain('out');
-  });
-  it('closing the fingers zooms out; letting them open again does not zoom in', () => {
-    const ev = chain(30, (t) => twoFingers(t < 1600 ? ramp(t, 1000, 1300, 0.9, 0.4) : ramp(t, 1600, 1900, 0.4, 0.9)), 2600);
-    expect(zooms(ev)).toContain('out');
-    expect(zooms(ev)).not.toContain('in');
-  });
   it('after the hand leaves the camera, the other way works again', () => {
     const ev = chain(30, (t) => (t < 2000 ? twoFingers(t < 1600 ? ramp(t, 1000, 1300, 0.4, 0.9) : ramp(t, 1600, 1900, 0.9, 0.4)) : t < 2400 ? null : twoFingers(ramp(t, 2800, 3100, 0.9, 0.4))), 3600);
     expect(zooms(ev)).toContain('in');
     expect(zooms(ev)).toContain('out');
-  });
-  it('two fists moving apart zoom in; bringing them back together does not zoom out', () => {
-    const ev = chain(30, (t) => { const half = t < 1600 ? ramp(t, 1000, 1300, 0.1, 0.25) : ramp(t, 1600, 1900, 0.25, 0.1); return [fist({ x: 0.5 - half }), fist({ x: 0.5 + half })]; }, 2600);
-    expect(zooms(ev)).toContain('in');
-    expect(zooms(ev)).not.toContain('out');
   });
   it('fist to palm turns full screen on; closing the hand again later does not turn it off', () => {
     const ev = chain(30, (t) => (t < 500 ? fist() : t < 2000 ? openPalm() : fist()), 3200);
@@ -177,5 +155,31 @@ describe('a pinch clicks as soon as the fingers part', () => {
   it('a double pinch is a click and then an open, like a mouse double click', () => {
     const ev = chain(30, (t) => (t < 1000 ? point() : t < 1150 ? pinch(0) : t < 1300 ? pinch(1) : t < 1450 ? pinch(0) : pinch(1)), 2500);
     expect(types(ev)).toEqual(['choose', 'open']);
+  });
+});
+
+// The user, 2026-12-10: "the two-finger expand and contract motions become one smooth expand and contract to adjust the zoom".
+describe('zoom follows the hand smoothly, both ways', () => {
+  const product = (ev: GestureEvent[]) => ev.reduce((p, e) => (e.type === 'zoom' ? p * e.factor : p), 1);
+  it('spreading and then closing two fingers in one motion zooms in and back out, in small steps', () => {
+    const ev = chain(30, (t) => twoFingers(t < 1600 ? ramp(t, 1000, 1300, 0.4, 0.9) : ramp(t, 1600, 1900, 0.9, 0.4)), 2600);
+    const z = zooms(ev);
+    expect(z.indexOf('out')).toBeGreaterThan(z.lastIndexOf('in')); // in first, then out
+    expect(z.filter((x) => x === 'in').length).toBeGreaterThanOrEqual(4); // many small steps, not one jump
+    expect(Math.max(...ev.flatMap((e) => (e.type === 'zoom' ? [Math.max(e.factor, 1 / e.factor)] : [])))).toBeLessThan(1.35);
+    expect(product(ev)).toBeGreaterThan(0.85); // back about where it started
+    expect(product(ev)).toBeLessThan(1.15);
+  });
+  it('a still, trembling two-finger hand does not keep zooming after a zoom', () => {
+    const shake = (lm: Landmark[], t: number) => lm.map((p, i) => ({ ...p, x: p.x + 0.004 * Math.sin(t * 0.07 + i), y: p.y + 0.004 * Math.cos(t * 0.05 + i * 2) }));
+    const ev = chain(30, (t) => shake(twoFingers(ramp(t, 1000, 1300, 0.4, 0.9)), t), 3000);
+    const late = ev.slice(ev.findIndex((e) => e.type === 'zoom')).filter((e) => e.type === 'zoom').length;
+    const lateAfter = chain(30, (t) => shake(twoFingers(ramp(t, 1000, 1300, 0.4, 0.9)), t), 1800).filter((e) => e.type === 'zoom').length;
+    expect(late - lateAfter).toBeLessThanOrEqual(1); // nothing (or one step) between 1.8 s and 3 s
+  });
+  it('two fists moving apart and back together zoom in and back out', () => {
+    const ev = chain(30, (t) => { const half = t < 1600 ? ramp(t, 1000, 1300, 0.1, 0.25) : ramp(t, 1600, 1900, 0.25, 0.1); return [fist({ x: 0.5 - half }), fist({ x: 0.5 + half })]; }, 2600);
+    expect(zooms(ev)).toContain('in');
+    expect(zooms(ev).indexOf('out')).toBeGreaterThan(zooms(ev).lastIndexOf('in'));
   });
 });
