@@ -19,6 +19,7 @@ export const video: Viewer = {
       prev: () => seek(v.currentTime - 10),
       goTo: seek,
       zoom() {},
+      volume: (d) => { v.volume = Math.min(1, Math.max(0, v.volume + d)); },
       playPause() { if (v.paused) void v.play().catch(() => {}); else v.pause(); }, // the browser may refuse to start it
       targets: () => [],
       onChange(fn) {

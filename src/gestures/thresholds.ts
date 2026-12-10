@@ -33,3 +33,12 @@ export const FIST_STILL_RADIUS = 0.03; // "still" = staying within this distance
 export const POSE_HOLD_S = 0.3; // fist-to-palm or palm-to-fist: the first pose must have been held this long...
 export const POSE_CHANGE_S = 0.5; // ...and the other pose must follow within this (also: a fist this soon after a palm counts as just closed)
 export const POSE_RUN_GAP_S = 0.15; // a flicker to another pose shorter than this does not end a held pose
+
+// Thumb: thumb out and pointing up or down, the other four fingers curled.
+export const THUMB_UP = 0.8; // tip above (below) its knuckle by this many palm widths
+export const THUMB_TAP_S = 0.8; // shorter than this: a tap (up = confirm); longer: a hold (volume)
+export const THUMB_MOVE = 0.1; // a thumb that travels more than this is not a confirm
+export const THUMB_SWIPE = 0.2; // thumb up moving right this far...
+export const THUMB_SWIPE_S = 1; // ...within this long toggles the file bar
+export const VOLUME_STEP = 0.05; // volume change per step while the thumb is held
+export const VOLUME_STEP_S = 0.25; // time between steps

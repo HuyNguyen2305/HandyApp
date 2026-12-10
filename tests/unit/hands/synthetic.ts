@@ -34,3 +34,14 @@ export const openPalm = (at?: Parameters<typeof hand>[1]) => hand({ thumb: 'exte
 export const fist = (at?: Parameters<typeof hand>[1]) => hand({ thumb: 'curled', fingers: all('curled') }, at);
 export const point = (at?: Parameters<typeof hand>[1]) => hand({ thumb: 'curled', fingers: { ...all('curled'), index: 'extended' } }, at);
 export const pinch = (amount: number, at?: Parameters<typeof hand>[1]) => hand({ thumb: 'extended', fingers: { ...all('curled'), index: 'extended' }, pinch: amount }, at);
+
+// A closed hand with the thumb pointing straight up (or down): the thumb knuckle stays, the tip is a palm width or more above (below) it.
+const thumbTo = (tipY: number, midY: number, at?: Parameters<typeof hand>[1]) => {
+  const lm = hand({ thumb: 'extended', fingers: all('curled') }, at);
+  const { x = 0.5, y = 0.8, scale = 0.2 } = at ?? {};
+  lm[3] = { x: x - 0.9 * scale, y: y + midY * scale, z: 0 };
+  lm[4] = { x: x - 0.9 * scale, y: y + tipY * scale, z: 0 };
+  return lm;
+};
+export const thumbUp = (at?: Parameters<typeof hand>[1]) => thumbTo(-1.6, -1.0, at);
+export const thumbDown = (at?: Parameters<typeof hand>[1]) => thumbTo(0.6, 0.0, at);

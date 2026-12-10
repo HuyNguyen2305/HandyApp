@@ -178,6 +178,19 @@ test('video: playPause() plays and pauses the file', async ({ page }) => {
   await expect.poll(() => v.evaluate((x: HTMLVideoElement) => x.paused)).toBe(true);
 });
 
+test('video: volume() raises and lowers the volume and stays between 0 and 1', async ({ page }) => {
+  await open(page, 'sample.mp4');
+  const v = page.locator('[data-testid="viewer-host"] video');
+  await expect(v).toBeVisible();
+  const vol = () => v.evaluate((x: HTMLVideoElement) => x.volume);
+  await page.evaluate(() => (window as any).__handle.volume(-0.4));
+  await expect.poll(vol).toBeCloseTo(0.6, 2);
+  await page.evaluate(() => (window as any).__handle.volume(5));
+  await expect.poll(vol).toBe(1);
+  await page.evaluate(() => (window as any).__handle.volume(-5));
+  await expect.poll(vol).toBe(0);
+});
+
 test('code: scroll() moves the code by half a screen', async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 320 });
   await open(page, 'sample.rs');

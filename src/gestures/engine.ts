@@ -5,12 +5,13 @@ import { pinchRecognizer } from './pinch';
 import { spreadRecognizer, twoFistZoomRecognizer } from './spread';
 import { pointerRecognizer } from './pointer';
 import { swipeRecognizer } from './swipe';
+import { thumbRecognizer } from './thumb';
 import { twoFingerScrollRecognizer } from './scroll';
 
 // Priority order: the first recognizer decides first and can hide a hand from the rest.
 export function defaultRecognizers(): Recognizer[] {
   const pair = { until: -Infinity }; // lets the fist recognizer know a pair of fists just ended
-  return [twoFistZoomRecognizer(pair), pinchRecognizer(), fistRecognizer(pair), spreadRecognizer(), twoFingerScrollRecognizer(), swipeRecognizer(), pointerRecognizer()];
+  return [twoFistZoomRecognizer(pair), thumbRecognizer(), pinchRecognizer(), fistRecognizer(pair), spreadRecognizer(), twoFingerScrollRecognizer(), swipeRecognizer(), pointerRecognizer()];
 }
 
 export function createGestureEngine(recognizers: Recognizer[] = defaultRecognizers()) {

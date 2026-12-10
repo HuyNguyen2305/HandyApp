@@ -6,17 +6,18 @@ const rect = { left: 5, top: 6, width: 70, height: 44 } as DOMRect;
 function setup(index = 2, count = 10) {
   const handle = {
     position: () => ({ index, count, label: '' }),
-    next: vi.fn(), prev: vi.fn(), goTo: vi.fn(), zoom: vi.fn(), targets: () => [], onChange: () => () => {}, destroy: vi.fn(), scroll: vi.fn(), pan: vi.fn(), playPause: vi.fn(),
+    next: vi.fn(), prev: vi.fn(), goTo: vi.fn(), zoom: vi.fn(), targets: () => [], onChange: () => () => {}, destroy: vi.fn(), scroll: vi.fn(), pan: vi.fn(), playPause: vi.fn(), volume: vi.fn(),
   } satisfies ViewerHandle;
   const layer = vi.fn();
   const fullscreen = vi.fn();
-  const dispatch = createDispatcher({ handle: () => handle, layer, fullscreen });
+  const toggleSidebar = vi.fn();
+  const dispatch = createDispatcher({ handle: () => handle, layer, fullscreen, toggleSidebar });
   const button = document.createElement('button');
   button.getBoundingClientRect = () => rect;
   const plain = document.createElement('div');
   document.body.append(button, plain);
   const under = (el: Element | null) => { document.elementFromPoint = vi.fn(() => el); };
-  return { handle, layer, fullscreen, dispatch, button, plain, under };
+  return { handle, layer, fullscreen, toggleSidebar, dispatch, button, plain, under };
 }
 const pointer = (x = 0.5, y = 0.5): GestureEvent => ({ type: 'pointer', hand: 'right', x, y });
 
@@ -55,6 +56,56 @@ describe('dispatcher', () => {
     expect(fullscreen.mock.calls).toEqual([[true], [false]]);
   });
 
+  it('sidebar toggles the file bar and volume changes the viewer volume', () => {
+    const { handle, toggleSidebar, dispatch } = setup();
+    dispatch({ type: 'sidebar' });
+    expect(toggleSidebar).toHaveBeenCalledTimes(1);
+    dispatch({ type: 'volume', delta: -0.05 });
+    expect(handle.volume).toHaveBeenCalledWith(-0.05);
+  });
+
+  describe('confirm', () => {
+    it('presses the button that was pointed at a moment ago, even though pointing has since ended', () => {
+      const { dispatch, button, under } = setup();
+      const click = vi.fn();
+      button.addEventListener('click', click);
+      under(button);
+      dispatch(pointer());
+      dispatch({ type: 'pointer-lost', hand: 'right' });
+      dispatch({ type: 'confirm' });
+      expect(click).toHaveBeenCalledTimes(1);
+    });
+
+    it('forgets what was pointed at after 3 seconds', () => {
+      const { dispatch, button, under } = setup();
+      const click = vi.fn();
+      button.addEventListener('click', click);
+      under(button);
+      let now = 1000;
+      const spy = vi.spyOn(performance, 'now').mockImplementation(() => now);
+      dispatch(pointer());
+      dispatch({ type: 'pointer-lost', hand: 'right' });
+      now += 3500;
+      dispatch({ type: 'confirm' });
+      spy.mockRestore();
+      expect(click).not.toHaveBeenCalled();
+    });
+
+    it('with a dialog open and nothing pointed at, presses the dialog\'s main button', () => {
+      const { dispatch } = setup();
+      const dlg = document.createElement('dialog'), ok = document.createElement('button');
+      ok.className = 'btn btn-primary';
+      dlg.append(ok);
+      document.body.append(dlg);
+      dlg.setAttribute('open', '');
+      const click = vi.fn();
+      ok.addEventListener('click', click);
+      dispatch({ type: 'confirm' });
+      expect(click).toHaveBeenCalledTimes(1);
+      dlg.remove();
+    });
+  });
+
   it('playpause plays or pauses the viewer', () => {
     const { handle, dispatch } = setup();
     dispatch({ type: 'playpause' });
@@ -74,7 +125,7 @@ describe('dispatcher', () => {
   });
 
   it('swipes do nothing with no viewer open', () => {
-    const dispatch = createDispatcher({ handle: () => null, layer: vi.fn(), fullscreen: vi.fn() });
+    const dispatch = createDispatcher({ handle: () => null, layer: vi.fn(), fullscreen: vi.fn(), toggleSidebar: vi.fn() });
     expect(() => dispatch({ type: 'swipe', hand: 'left', dir: 'left' })).not.toThrow();
   });
 
