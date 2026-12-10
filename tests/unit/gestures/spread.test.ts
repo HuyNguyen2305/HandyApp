@@ -5,67 +5,77 @@ import type { Landmark } from '../../../src/hands/types';
 import { fist, hand, openPalm, pinch } from '../hands/synthetic';
 import { frames, run } from './frames';
 
-const base = (at: { x?: number; y?: number }) => hand({ thumb: 'curled', fingers: { index: 'extended', middle: 'extended', ring: 'curled', pinky: 'curled' } }, at);
-// Two fingers with the tips `s` palm widths apart: the index finger leans away, the knuckles stay put so the palm keeps its size.
-const spaced = (s: number, at: { x?: number; y?: number } = {}): Landmark[] => {
-  const lm = base(at), shift = (0.33 - s) * 0.2;
-  for (const i of [6, 7, 8]) lm[i] = { ...lm[i], x: lm[i].x + shift };
+// The user, 2026-12-10: zoom is thumb and index moving apart and together, like on a phone; the V shape (index + middle) only scrolls.
+// Thumb and index tips `s` palm lengths apart (wrist to middle knuckle is 1 unit in the synthetic hand); the rest of the hand stays put.
+const spaced = (s: number, at: { x?: number; y?: number } = {}): Landmark[] => pinch(s / Math.hypot(1, 1.1), at);
+const vShape = (gap: number): Landmark[] => {
+  const lm = hand({ thumb: 'curled', fingers: { index: 'extended', middle: 'extended', ring: 'curled', pinky: 'curled' } });
+  for (const i of [6, 7, 8]) lm[i] = { ...lm[i], x: lm[i].x + (0.33 - gap) * 0.2 };
   return lm;
 };
 const product = (ev: GestureEvent[]) => ev.filter((e) => e.type === 'zoom').reduce((a, e) => a * (e as { factor: number }).factor, 1);
 const one = (r: Recognizer) => { const f = frames(); return { f, feed: (fr: Parameters<Recognizer['update']>[0]) => r.update(fr).events }; };
 
-describe('two-finger spread zoom', () => {
-  it('spreading the fingers from 0.5 to 1.0 palm widths zooms in about 2x, closing zooms out about 0.5x', () => {
+describe('thumb and index zoom', () => {
+  it('spreading thumb and index from 0.75 to 1.5 palm lengths zooms in about 2x, closing zooms out about 0.5x', () => {
     const a = one(spreadRecognizer());
-    const inn = run(a.f, 0, 1000, (t) => [{ side: 'right', landmarks: spaced(0.5 + 0.5 * (t / 1000)) }], a.feed);
-    expect(product(inn)).toBeGreaterThan(1.7);
-    expect(product(inn)).toBeLessThan(2.3);
+    const inn = run(a.f, 0, 1000, (t) => [{ side: 'right', landmarks: spaced(0.75 + 0.75 * (t / 1000)) }], a.feed);
+    expect(product(inn)).toBeGreaterThan(1.8);
+    expect(product(inn)).toBeLessThan(2.2);
     const b = one(spreadRecognizer());
-    const out = run(b.f, 0, 1000, (t) => [{ side: 'right', landmarks: spaced(1.0 - 0.5 * (t / 1000)) }], b.feed);
-    expect(product(out)).toBeGreaterThan(0.4);
-    expect(product(out)).toBeLessThan(0.6);
+    const out = run(b.f, 0, 1000, (t) => [{ side: 'right', landmarks: spaced(1.5 - 0.75 * (t / 1000)) }], b.feed);
+    expect(product(out)).toBeGreaterThan(0.45);
+    expect(product(out)).toBeLessThan(0.55);
   });
 
-  it('fingers held still make no events and the recognizer does not own the hand', () => {
+  it('thumb and index held still make no events and the recognizer does not own the hand', () => {
     const r = spreadRecognizer(), { f } = one(r);
-    r.update(f.at(0, [{ side: 'right', landmarks: spaced(0.6) }]));
-    expect(r.update(f.at(33, [{ side: 'right', landmarks: spaced(0.6) }]))).toEqual({ events: [], owns: [] });
+    r.update(f.at(0, [{ side: 'right', landmarks: spaced(1) }]));
+    expect(r.update(f.at(33, [{ side: 'right', landmarks: spaced(1) }]))).toEqual({ events: [], owns: [] });
   });
 
   it('owns the hand while zooming, then lets go a moment after the fingers stop', () => {
     const r = spreadRecognizer(), { f } = one(r);
-    r.update(f.at(0, [{ side: 'right', landmarks: spaced(0.5) }]));
-    expect(r.update(f.at(33, [{ side: 'right', landmarks: spaced(0.7) }])).owns).toEqual(['right']);
-    for (let t = 66; t < 800; t += 33) r.update(f.at(t, [{ side: 'right', landmarks: spaced(0.7) }])); // a big jump is caught up over a few frames
-    expect(r.update(f.at(800, [{ side: 'right', landmarks: spaced(0.7) }])).owns).toEqual([]);
+    let owns: string[] = [];
+    for (let t = 0; t <= 200; t += 33) owns = r.update(f.at(t, [{ side: 'right', landmarks: spaced(0.8 + 0.4 * Math.min(1, t / 165)) }])).owns; // spread over 5 frames
+    expect(owns).toEqual(['right']);
+    for (let t = 66; t < 800; t += 33) r.update(f.at(t, [{ side: 'right', landmarks: spaced(1.2) }])); // a big jump is caught up over a few frames
+    expect(r.update(f.at(800, [{ side: 'right', landmarks: spaced(1.2) }])).owns).toEqual([]);
   });
 
-  it('moving the two fingers up and down without changing the gap does not zoom', () => {
+  it('moving the hand around without changing the thumb-index distance does not zoom (an L-shaped hand still points)', () => {
     const a = one(spreadRecognizer());
-    const ev = run(a.f, 0, 800, (t) => [{ side: 'right', landmarks: spaced(0.6, { y: 0.4 + 0.3 * (t / 800) }) }], a.feed);
+    const ev = run(a.f, 0, 800, (t) => [{ side: 'right', landmarks: spaced(1.2, { x: 0.3 + 0.3 * (t / 800), y: 0.4 + 0.3 * (t / 800) }) }], a.feed);
     expect(product(ev)).toBe(1);
   });
 
-  it('finger wobble while scrolling is not a zoom, and the scroll still comes through', () => {
+  it('turning the hand sideways (the palm looks narrower) does not zoom', () => {
+    const a = one(spreadRecognizer());
+    const turned = (k: number) => spaced(1.2).map((p, _, lm) => ({ ...p, x: lm[0].x + (p.x - lm[0].x) * k }));
+    const ev = run(a.f, 0, 600, (t) => [{ side: 'right', landmarks: turned(1 - 0.3 * Math.min(1, t / 300)) }], a.feed);
+    expect(product(ev)).toBe(1);
+  });
+
+  it('the V shape (index and middle) only scrolls: spreading it does not zoom, and wobble does not stop the scroll', () => {
+    const a = one(spreadRecognizer());
+    expect(run(a.f, 0, 1000, (t) => [{ side: 'right', landmarks: vShape(0.4 + 0.5 * (t / 1000)) }], a.feed)).toEqual([]);
     const engine = createGestureEngine(), f = frames();
-    const ev = run(f, 0, 1500, (t) => [{ side: 'right', landmarks: spaced(0.4 + 0.03 * Math.sin(t / 40), { y: 0.3 + 0.4 * (t / 1500) }) }], (fr) => engine.update(fr));
+    const ev = run(f, 0, 1500, (t) => [{ side: 'right', landmarks: vShape(0.4 + 0.03 * Math.sin(t / 40)).map((p) => ({ ...p, y: p.y - 0.3 + 0.4 * (t / 1500) })) }], (fr) => engine.update(fr));
     expect(ev.filter((e) => e.type === 'zoom')).toEqual([]);
     expect(ev.filter((e) => e.type === 'scroll').length).toBeGreaterThan(3);
   });
 
-  it('a first spread from almost touching fingers is one bounded step, not a jump to the maximum', () => {
+  it('thumb and index touching (a pinch) is not a zoom, and closing to a touch lets go of the hand at once, for the drag', () => {
+    const r = spreadRecognizer(), { f } = one(r);
+    let last = { events: [] as GestureEvent[], owns: [] as string[] };
+    for (let t = 0; t <= 400; t += 33) last = r.update(f.at(t, [{ side: 'right', landmarks: spaced(1.4 - 1.3 * Math.min(1, t / 300)) }]));
+    expect(last.owns).toEqual([]);
     const a = one(spreadRecognizer());
-    const lms = [spaced(0.02), spaced(0.02), spaced(0.4)];
-    const ev = lms.flatMap((landmarks, i) => a.feed(a.f.at(i * 33, [{ side: 'right', landmarks }])));
-    const zooms = ev.filter((e) => e.type === 'zoom') as { factor: number }[];
-    expect(zooms).toHaveLength(1);
-    expect(zooms[0].factor).toBeGreaterThan(1);
-    expect(zooms[0].factor).toBeLessThanOrEqual(2);
+    expect(run(a.f, 0, 500, () => [{ side: 'right', landmarks: pinch(0.1) }], a.feed)).toEqual([]);
   });
 
-  it('a pinch, an open palm and a fist do not zoom', () => {
-    for (const make of [() => pinch(0.3), () => openPalm(), () => fist()]) {
+  it('an open palm and a fist do not zoom', () => {
+    for (const make of [() => openPalm(), () => fist()]) {
       const a = one(spreadRecognizer());
       expect(run(a.f, 0, 500, (t) => [{ side: 'right', landmarks: make().map((p) => ({ ...p, x: p.x + t / 20000 })) }], a.feed)).toEqual([]);
     }

@@ -18,8 +18,9 @@ export const SCROLL_DEADBAND = 0.002; // distance from the last scroll before a 
 
 // Zoom: index and middle spreading (one hand), or both fists moving apart.
 export const ZOOM_DEADBAND = 0.03; // two fists: change of the wrist distance, as a ratio of the last zoom, before a new zoom
-export const ZOOM_STEP = 0.1; // two fingers: change of the fingertip gap in palm widths before a zoom; finger wobble is smaller than this
-export const ZOOM_FOLLOW = 0.03; // once zooming, the zoom follows every change of this much (palm widths): small, smooth steps above tremble
+export const ZOOM_STEP = 0.25; // thumb and index: change of the tip distance, in palm lengths, that starts or keeps a zoom; wobble, and an L-shaped hand turning (0.14), are smaller
+export const ZOOM_FOLLOW = 0.03; // once zooming, the zoom follows every change of this much (palm lengths): small, smooth steps above tremble
+export const ZOOM_START_S = 0.06; // a zoom starts only after the distance has moved one way this long (3 frames): a hand changing shape is quicker
 export const ZOOM_MAX_STEP = 1.15; // one zoom event scales by at most this (or its inverse); a bigger move carries over to the next frames, so it stays smooth
 export const ZOOM_HOLD_S = 0.4; // after a zoom the hand stays claimed this long, so a pause does not turn into a scroll
 

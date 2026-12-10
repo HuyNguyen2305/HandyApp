@@ -25,6 +25,7 @@ it('names the hand shape the camera sees', () => {
   expect(shape(fist())).toBe('Fist');
   expect(shape(point())).toBe('Pointing');
   expect(shape(pinch(0))).toBe('Pinch');
+  expect(shape(pinch(1))).toBe('Thumb + index'); // the zoom shape (and an L-shaped point)
   expect(shape(thumbUp())).toBe('Thumb');
   expect(shape(hand({ thumb: 'curled', fingers: { index: 'extended', middle: 'extended', ring: 'curled', pinky: 'curled' } }))).toBe('Two fingers');
 });

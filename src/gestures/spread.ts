@@ -1,24 +1,39 @@
-import { POSE_CHANGE_S, ZOOM_DEADBAND, ZOOM_FOLLOW, ZOOM_HOLD_S, ZOOM_MAX_STEP, ZOOM_STEP } from './thresholds';
+import { PINCH_ON, POSE_CHANGE_S, ZOOM_DEADBAND, ZOOM_FOLLOW, ZOOM_HOLD_S, ZOOM_MAX_STEP, ZOOM_START_S, ZOOM_STEP } from './thresholds';
 import type { GestureEvent, Recognizer, Side } from './types';
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 const bounded = (factor: number) => Math.min(ZOOM_MAX_STEP, Math.max(1 / ZOOM_MAX_STEP, factor));
 
-// Index and middle out, ring and pinky curled (the scroll pose): the gap between the two fingertips, in palm widths, sets the zoom.
-// It owns the hand only while the gap is changing, so the same pose still scrolls when the fingers hold still.
-// The zoom follows the gap in small steps both ways, one smooth adjustment (the user, 2026-12-10), but only while the gap keeps really
-// moving: a change of ZOOM_STEP within ZOOM_HOLD_S. So wobble (smaller than that) neither starts a zoom nor keeps one going,
-// and a hand held in the pose goes back to scrolling.
+// Index out, middle, ring and pinky curled, thumb and index tips apart (the thumb is not checked: moving toward the index it reads as
+// curled): the distance between the tips sets the zoom, like two fingers on a phone
+// (the user, 2026-12-10; the V shape only scrolls). Measured in palm lengths (wrist to middle knuckle), which, unlike the palm width,
+// does not shrink when the hand turns sideways. The zoom follows the distance in small steps both ways, but only while it keeps really
+// moving (ZOOM_STEP within ZOOM_HOLD_S): wobble and an L-shaped hand that points do not zoom. It starts only after the distance has
+// moved one way for ZOOM_START_S, so a hand changing shape (pointing to thumbs up, closing into a pinch) is not a zoom. Tips touching
+// is a pinch: the hand goes to the drag at once, and the fingers opening after it are letting go, not a zoom, until they pause.
+const zoomShape = (f: Record<string, string>) => f.index === 'extended' && f.middle === 'curled' && f.ring === 'curled' && f.pinky === 'curled';
 export function spreadRecognizer(): Recognizer {
-  const slots: Partial<Record<Side, { ref: number; anchor: number; moved: number }>> = {};
+  const slots: Partial<Record<Side, { ref: number; anchor: number; moved: number; last: number; dir: number; dirSince: number; letGo: boolean }>> = {};
+  const touched: Partial<Record<Side, number>> = {}; // when thumb and index last touched
   return {
     update(frame) {
       const events: GestureEvent[] = [], owns: Side[] = [], t = frame.time / 1000;
       for (const side of ['left', 'right'] as const) {
-        const h = frame.hands.find((x) => x.side === side), f = h?.fingers;
-        if (!h || !f || f.index !== 'extended' || f.middle !== 'extended' || f.ring !== 'curled' || f.pinky !== 'curled') { delete slots[side]; continue; }
-        const gap = dist(h.landmarks[8], h.landmarks[12]) / h.size, s = slots[side] ??= { ref: gap, anchor: gap, moved: -Infinity };
-        if (Math.abs(gap - s.anchor) > ZOOM_STEP) { s.anchor = gap; s.moved = t; }
+        const h = frame.hands.find((x) => x.side === side);
+        if (h && h.pinch < PINCH_ON) touched[side] = t;
+        if (!h || !zoomShape(h.fingers) || h.pinch < PINCH_ON) { delete slots[side]; continue; }
+        const lm = h.landmarks, gap = dist(lm[4], lm[8]) / Math.max(dist(lm[0], lm[9]), 1e-3);
+        const s = slots[side] ??= { ref: gap, anchor: gap, moved: -Infinity, last: gap, dir: 0, dirSince: t, letGo: t - (touched[side] ?? -Infinity) < 0.5 };
+        const dir = Math.abs(gap - s.last) < 0.005 ? 0 : Math.sign(gap - s.last); // 0: still
+        if (dir !== s.dir) { s.dir = dir; s.dirSince = t; }
+        s.last = gap;
+        if (s.letGo) { // just after a pinch: follow the opening fingers silently until they pause
+          s.ref = s.anchor = gap;
+          if (dir === 0 && t - s.dirSince >= ZOOM_START_S) s.letGo = false;
+          continue;
+        }
+        const zooming = t - s.moved <= ZOOM_HOLD_S, steady = s.dir !== 0 && t - s.dirSince >= ZOOM_START_S;
+        if (Math.abs(gap - s.anchor) > ZOOM_STEP && (zooming || steady)) { s.anchor = gap; s.moved = t; }
         if (t - s.moved > ZOOM_HOLD_S) continue;
         owns.push(side);
         if (Math.abs(gap - s.ref) > ZOOM_FOLLOW) {

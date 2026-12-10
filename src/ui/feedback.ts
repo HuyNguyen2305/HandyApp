@@ -28,6 +28,6 @@ export function poseOf(h: HandState): string {
   if (fourUp) return 'Open hand';
   if (fourDown) return up('thumb') ? 'Thumb' : 'Fist';
   if (up('index') && up('middle') && !up('ring') && !up('pinky')) return 'Two fingers';
-  if (up('index') && !up('middle') && !up('ring') && !up('pinky')) return 'Pointing';
+  if (up('index') && !up('middle') && !up('ring') && !up('pinky')) return up('thumb') ? 'Thumb + index' : 'Pointing'; // thumb + index apart: the zoom shape
   return 'Hand';
 }
