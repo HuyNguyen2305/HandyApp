@@ -37,10 +37,10 @@ Open questions (to settle before the step 5 design): see progress.md.
 | 8 | Open palm, fast up/down stroke | scroll up / down |
 | 9 | Fist held still 0.3 s, then open palm within 0.5 s | toggles full screen in and out (or the window-filling fallback); a fist that panned or just played/paused is not this |
 | 10 | (removed 2026-12-10) | 9 toggles both ways; dropping 10 means a fist held to pause stays in full screen |
-| 11-12 | Thumb + index apart, spread / close (like a phone; the V shape only scrolls) | one smooth zoom both ways; starts after the distance moves one way 0.06 s and 0.25 palm lengths, then steps of 0.03, at most 1.15x a frame. Tips touching hands over to the drag; opening after a pinch is letting go, not a zoom |
+| 11-12 | Thumb + index apart, spread / close (like a phone; the V shape only scrolls) | one smooth zoom both ways; starts after the distance moves one way 0.06 s and 0.25 palm lengths, then steps of 0.03, at most 1.15x a frame. Tips touching hands over to the drag until they part past the drag's own limit; opening after a pinch is letting go, not a zoom, until the fingers pause |
 | 13 | Fist, move | content follows the hand (pan) |
 | 14 | Fist still 2 s | play / pause, once per fist; any fist, also one made from an open hand |
-| 15 | Thumb up, quick (point at something, then turn the hand into a thumbs up) | click: presses what the pointer rested on (0.3 s) in the last 1.5 s, else the open dialog's default button (Done, Open). Fires as the thumb comes down |
+| 15 | Thumb up, quick (point at something, then turn the hand into a thumbs up) | click: presses what that hand's pointer rested on (0.3 s) in the last 1.5 s, else the open dialog's default button (Done, Open); a button outside a dialog that opened since is skipped for the default. Fires as the thumb comes down |
 | 16 | Thumb up / down held | volume +/- 0.05 every 0.25 s |
 | 17 | Thumb up, swipe right 0.2 within 1 s | toggles the file bar |
 | both 1 | Two fists apart / together | one smooth zoom, both ways |
@@ -51,5 +51,5 @@ Values are first guesses, to be tuned on real captures.
 - **No pause between gestures** (the user, 2026-12-10: "real time, no delay"). The 1 s pause they asked for earlier made repeats fail ("it only works the first time") and is gone; each gesture ignores the hand coming back itself.
 - **The hand relaxing is not a gesture:** after a full-screen change, the opposite change by the same hand is ignored until the hand changes shape or leaves the camera (fist to palm toggles, so a second fist-to-palm still turns it off). A swipe the other way within 0.6 s is the hand coming back. Zoom is one smooth adjustment, so closing the fingers zooms back out.
 - **Waits that stay:** play/pause needs a 2 s hold (the user's list); the click fires when the thumb comes down (held longer it is volume); zoom starts 0.13 s into a spread.
-- **Known cost:** closing thumb onto index to grab zooms out ~0.76x before the drag starts: until the tips touch, it is a zoom out.
+- **Known cost:** closing thumb onto index to grab zooms out 0.66-0.76x (faster closing, more) before the drag starts: until the tips touch, it is a zoom out. A test caps it at 0.6x. Folding the thumb into the palm while pointing does not zoom (checked).
 - **Feedback:** while gestures are on, the top centre shows the hand shapes the camera sees (or "No hand in view"), and just below it names each recognised gesture for 1.2 s.
