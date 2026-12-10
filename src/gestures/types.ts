@@ -1,22 +1,18 @@
-import type { HandFrame } from '../hands/types';
+import type { Shape } from '../hands/shape';
 
 export type Side = 'left' | 'right';
 
-// x, y are 0..1 of the view the user sees (mirrored). Drag dx, dy are the total since the drag started.
+// What the hands asked for. drag dx, dy: the hand's movement since the last drag event, as a fraction of the view the user sees
+// (mirrored: +x is the user's right, +y is down).
 export type GestureEvent =
-  | { type: 'pointer'; hand: Side; x: number; y: number }
-  | { type: 'pointer-lost'; hand: Side }
-  | { type: 'drag'; hand: Side; phase: 'start' | 'move' | 'end'; dx: number; dy: number }
-  | { type: 'swipe'; hand: Side; dir: 'left' | 'right' | 'up' | 'down' }
-  | { type: 'scroll'; hand: Side; dy: number; x: number; y: number } // x, y: between the two fingertips
+  | { type: 'page'; dir: -1 | 1 }
+  | { type: 'file'; dir: -1 | 1 }
+  | { type: 'fullscreen'; on: boolean }
+  | { type: 'sidebar'; open: boolean }
+  | { type: 'drag'; dx: number; dy: number }
   | { type: 'zoom'; factor: number }
-  | { type: 'pan'; dx: number; dy: number }
-  | { type: 'fullscreen'; on: boolean | 'toggle' } // toggle: fist to palm (gesture 9); true / false: not sent by any gesture today
-  | { type: 'playpause' }
-  | { type: 'confirm'; hand: Side }
   | { type: 'volume'; delta: number }
-  | { type: 'sidebar' };
+  | { type: 'playpause' };
 
-// A recognizer sees every frame (even with no hands, so it can end a gesture). Hands it owns are hidden from the recognizers after it.
-// frame.time is in milliseconds, like the describer's.
-export type Recognizer = { update(frame: HandFrame): { events: GestureEvent[]; owns: Side[] } };
+// For the overlay: seen (not yet held long enough), locked (go ahead: move, or keep holding), spent (open your palm to go again).
+export type HandStatus = { hand: Side; shape: Shape; phase: 'seen' | 'locked' | 'spent' };

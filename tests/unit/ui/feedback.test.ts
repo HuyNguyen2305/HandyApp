@@ -1,31 +1,25 @@
 import { labelFor, poseOf } from '../../../src/ui/feedback';
-import type { Landmark } from '../../../src/hands/types';
-import { fist, hand, openPalm, pinch, point, thumbUp } from '../hands/synthetic';
-import { frames } from '../gestures/frames';
 
-it('names each recognised gesture the way the gesture list does, and says nothing for pointer moves', () => {
-  expect(labelFor({ type: 'swipe', hand: 'right', dir: 'right' })).toBe('Next file');
-  expect(labelFor({ type: 'swipe', hand: 'right', dir: 'left' })).toBe('Previous file');
+it('names each gesture the way the gesture list does', () => {
+  expect(labelFor({ type: 'page', dir: 1 })).toBe('Next page');
+  expect(labelFor({ type: 'page', dir: -1 })).toBe('Previous page');
+  expect(labelFor({ type: 'file', dir: 1 })).toBe('Next file');
+  expect(labelFor({ type: 'file', dir: -1 })).toBe('Previous file');
   expect(labelFor({ type: 'fullscreen', on: true })).toBe('Full screen');
   expect(labelFor({ type: 'fullscreen', on: false })).toBe('Exit full screen');
-  expect(labelFor({ type: 'fullscreen', on: 'toggle' })).toBe('Full screen on / off');
-  expect(labelFor({ type: 'playpause' })).toBe('Play / pause');
-  expect(labelFor({ type: 'confirm', hand: 'right' })).toBe('Click');
-  expect(labelFor({ type: 'zoom', factor: 1.2 })).toBe('Zoom in');
+  expect(labelFor({ type: 'sidebar', open: true })).toBe('Open file bar');
+  expect(labelFor({ type: 'sidebar', open: false })).toBe('Close file bar');
+  expect(labelFor({ type: 'drag', dx: 0.1, dy: 0 })).toBe('Move');
+  expect(labelFor({ type: 'zoom', factor: 1.01 })).toBe('Zoom in');
+  expect(labelFor({ type: 'zoom', factor: 0.99 })).toBe('Zoom out');
+  expect(labelFor({ type: 'volume', delta: 0.05 })).toBe('Volume up');
   expect(labelFor({ type: 'volume', delta: -0.05 })).toBe('Volume down');
-  expect(labelFor({ type: 'drag', hand: 'left', phase: 'start', dx: 0, dy: 0 })).toBe('Drag');
-  expect(labelFor({ type: 'drag', hand: 'left', phase: 'move', dx: 0.1, dy: 0 })).toBeNull();
-  expect(labelFor({ type: 'pointer', hand: 'left', x: 0, y: 0 })).toBeNull();
-  expect(labelFor({ type: 'pointer-lost', hand: 'left' })).toBeNull();
+  expect(labelFor({ type: 'playpause' })).toBe('Play / pause');
 });
 
-it('names the hand shape the camera sees', () => {
-  const shape = (lm: Landmark[]) => { const f = frames(); let fr = f.at(0, [{ side: 'left', landmarks: lm }]); for (const t of [33, 66, 100]) fr = f.at(t, [{ side: 'left', landmarks: lm }]); return poseOf(fr.hands[0]); };
-  expect(shape(openPalm())).toBe('Open hand');
-  expect(shape(fist())).toBe('Fist');
-  expect(shape(point())).toBe('Pointing');
-  expect(shape(pinch(0))).toBe('Pinch');
-  expect(shape(pinch(1))).toBe('Thumb + index'); // the zoom shape (and an L-shaped point)
-  expect(shape(thumbUp())).toBe('Thumb');
-  expect(shape(hand({ thumb: 'curled', fingers: { index: 'extended', middle: 'extended', ring: 'curled', pinky: 'curled' } }))).toBe('Two fingers');
+it('the hand readout names the shape, and once a gesture is done says how to go again', () => {
+  expect(poseOf({ hand: 'left', shape: 'point', phase: 'seen' })).toEqual({ hand: 'left', name: 'Point', phase: 'seen' });
+  expect(poseOf({ hand: 'right', shape: 'three', phase: 'locked' })).toEqual({ hand: 'right', name: 'Three fingers', phase: 'locked' });
+  expect(poseOf({ hand: 'right', shape: 'v', phase: 'spent' })).toEqual({ hand: 'right', name: 'V · open palm to go again', phase: 'spent' });
+  expect(poseOf({ hand: 'left', shape: 'none', phase: 'seen' }).name).toBe('No shape');
 });

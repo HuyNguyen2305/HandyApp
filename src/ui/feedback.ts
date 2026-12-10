@@ -1,33 +1,27 @@
-import { PINCH_ON } from '../gestures/thresholds';
-import type { GestureEvent } from '../gestures/types';
-import type { HandState } from '../hands/types';
+import type { GestureEvent, HandStatus } from '../gestures/types';
+import type { Shape } from '../hands/shape';
+import type { Pose } from './aim';
 
-// What the screen says when a gesture is recognised, so the person knows the app saw it. Pointer moves say nothing: the dot shows them.
-export function labelFor(e: GestureEvent): string | null {
+// The hand shapes in the words of the gesture list (vault/gestures.md).
+export const SHAPE_NAME: Record<Shape, string> = {
+  palm: 'Open palm', fist: 'Fist', point: 'Point', v: 'V', thumbUp: 'Thumbs up', thumbDown: 'Thumbs down',
+  pinch: 'Pinch', three: 'Three fingers', l: 'L', none: 'No shape',
+};
+
+// What the screen says when a gesture is recognised, so the person knows the app saw it.
+export function labelFor(e: GestureEvent): string {
   switch (e.type) {
-    case 'drag': return e.phase === 'start' ? 'Drag' : null;
-    case 'swipe': return { left: 'Previous file', right: 'Next file', up: 'Scroll up', down: 'Scroll down' }[e.dir];
-    case 'scroll': return 'Scroll';
+    case 'page': return e.dir > 0 ? 'Next page' : 'Previous page';
+    case 'file': return e.dir > 0 ? 'Next file' : 'Previous file';
+    case 'fullscreen': return e.on ? 'Full screen' : 'Exit full screen';
+    case 'sidebar': return e.open ? 'Open file bar' : 'Close file bar';
+    case 'drag': return 'Move';
     case 'zoom': return e.factor > 1 ? 'Zoom in' : 'Zoom out';
-    case 'pan': return 'Move';
-    case 'fullscreen': return e.on === 'toggle' ? 'Full screen on / off' : e.on ? 'Full screen' : 'Exit full screen';
-    case 'playpause': return 'Play / pause';
-    case 'confirm': return 'Click';
     case 'volume': return e.delta > 0 ? 'Volume up' : 'Volume down';
-    case 'sidebar': return 'File bar';
-    default: return null;
+    case 'playpause': return 'Play / pause';
   }
 }
 
-// The hand shape the camera sees, in the words of the gesture list.
-export function poseOf(h: HandState): string {
-  const f = h.fingers, up = (n: keyof typeof f) => f[n] === 'extended';
-  const fourUp = up('index') && up('middle') && up('ring') && up('pinky');
-  const fourDown = !up('index') && !up('middle') && !up('ring') && !up('pinky');
-  if ((up('thumb') || up('index')) && h.pinch < PINCH_ON) return 'Pinch';
-  if (fourUp) return 'Open hand';
-  if (fourDown) return up('thumb') ? 'Thumb' : 'Fist';
-  if (up('index') && up('middle') && !up('ring') && !up('pinky')) return 'Two fingers';
-  if (up('index') && !up('middle') && !up('ring') && !up('pinky')) return up('thumb') ? 'Thumb + index' : 'Pointing'; // thumb + index apart: the zoom shape
-  return 'Hand';
-}
+// One hand in the readout: its shape, and once a gesture is done, how to go again.
+export const poseOf = ({ hand, shape, phase }: HandStatus): Pose =>
+  ({ hand, phase, name: phase === 'spent' ? `${SHAPE_NAME[shape]} · open palm to go again` : SHAPE_NAME[shape] });

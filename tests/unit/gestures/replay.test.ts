@@ -1,49 +1,26 @@
-import { createGestureEngine } from '../../../src/gestures/engine';
-import type { GestureEvent, Side } from '../../../src/gestures/types';
+import { shapeOf, type Shape } from '../../../src/hands/shape';
 import type { Landmark } from '../../../src/hands/types';
-import { frames } from './frames';
 
-// Real poses captured with "Copy frame JSON" in Settings (one frame each) and saved as tests/fixtures/hands/<name>.json.
-// A fixture that is not there yet is skipped, so these start working the day the capture is saved.
-type Captured = { side: Side; size: number; landmarks: Landmark[] }[];
-const all = import.meta.glob<Captured>('../../fixtures/hands/*.json', { eager: true, import: 'default' });
-const load = (name: string): Captured => all[`../../fixtures/hands/${name}.json`];
-const has = (name: string) => `../../fixtures/hands/${name}.json` in all;
+// The user's own hand, recorded with the check page (check.html: one button per shape, "Download recordings") and saved as
+// tests/fixtures/hands/hand-recordings*.json. Skipped until a recording is there; then every shape must read right.
+type Recording = { shape: string; frames: { t: number; hands: { model: string; score: number; landmarks: Landmark[]; world: Landmark[] }[] }[] };
+const files = import.meta.glob<Recording[]>('../../fixtures/hands/hand-recordings*.json', { eager: true, import: 'default' });
+const recordings = Object.values(files).flat();
 
-// Holds the captured pose for `ms`, then shows nothing for `after` ms, and returns everything the engine said.
-function replay(name: string, ms: number, after = 1000): GestureEvent[] {
-  const engine = createGestureEngine(), f = frames(), pose = load(name), out: GestureEvent[] = [];
-  for (let t = 0; t <= ms + after; t += 1000 / 30) out.push(...engine.update(f.at(t, t <= ms ? pose : [])));
-  return out;
-}
-const types = (ev: GestureEvent[]) => new Set(ev.map((e) => e.type));
-const NOISE = ['drag', 'swipe', 'zoom', 'pan', 'playpause', 'fullscreen', 'confirm', 'volume', 'sidebar'] as const;
-const noneOf = (ev: GestureEvent[], ...bad: readonly string[]) => bad.filter((b) => types(ev).has(b as GestureEvent['type']));
+// The check page stores the model's label in its own words; these are the model's names.
+const RAW: Record<string, string> = { 'Open palm': 'Open_Palm', Fist: 'Closed_Fist', Point: 'Pointing_Up', V: 'Victory', 'Thumbs up': 'Thumb_Up', 'Thumbs down': 'Thumb_Down', 'I love you (unused)': 'ILoveYou', 'No shape': 'None' };
+const EXPECT: Record<string, Shape> = { 'Open palm': 'palm', Point: 'point', V: 'v', Fist: 'fist', Pinch: 'pinch', 'Three fingers': 'three', L: 'l', 'Thumbs up': 'thumbUp', 'Thumbs down': 'thumbDown', 'Two palms': 'palm' };
+const LOCK_MS = 300; // the first frames are the hand still forming the shape
 
-describe('captured real poses', () => {
-  it.skipIf(!has('point'))('pointing: the pointer follows and nothing else happens', () => {
-    const ev = replay('point', 1500);
-    expect(types(ev).has('pointer')).toBe(true);
-    expect(noneOf(ev, ...NOISE)).toEqual([]);
-  });
-
-  it.skipIf(!has('fist'))('a fist held 1.5 s: nothing happens (not a pinch, not a point, not a thumb)', () => {
-    expect(noneOf(replay('fist', 1500), 'pointer', ...NOISE.filter((n) => n !== 'pan'))).toEqual([]);
-  });
-
-  it.skipIf(!has('open-palm'))('an open palm held 1.5 s: nothing happens', () => {
-    const ev = replay('open-palm', 1500);
-    expect(noneOf(ev, 'pointer', ...NOISE)).toEqual([]);
-  });
-
-  it.skipIf(!has('pinch'))('a pinch held 0.5 s then let go does nothing (clicking is a thumbs up)', () => {
-    const ev = replay('pinch', 500);
-    expect(noneOf(ev, ...NOISE)).toEqual([]);
-  });
-
-  it.skipIf(!has('thumb-up'))('a thumb up held 0.4 s then lowered becomes one confirm', () => {
-    const ev = replay('thumb-up', 400);
-    expect(ev.filter((e) => e.type === 'confirm')).toHaveLength(1);
-    expect(noneOf(ev, 'volume', 'sidebar', 'fullscreen')).toEqual([]);
-  });
+describe("the user's recorded shapes", () => {
+  if (!recordings.length) it.skip('no recordings yet (tests/fixtures/hands/hand-recordings.json)', () => {});
+  for (const r of recordings) {
+    it(`${r.shape} reads as ${EXPECT[r.shape]} in at least 80% of its frames`, () => {
+      const t0 = r.frames[0]?.t ?? 0;
+      const hands = r.frames.filter((f) => f.t - t0 >= LOCK_MS).flatMap((f) => f.hands);
+      const read = hands.map((h) => shapeOf({ gesture: { name: RAW[h.model] ?? h.model, score: h.score }, world: h.world, landmarks: h.landmarks }));
+      expect(hands.length).toBeGreaterThan(0);
+      expect(read.filter((s) => s === EXPECT[r.shape]).length / hands.length).toBeGreaterThanOrEqual(0.8);
+    });
+  }
 });

@@ -1,33 +1,44 @@
 import { test, expect, type Page } from '@playwright/test';
 
 // Sends gesture events straight to the app's dispatcher (a hook that exists only in the e2e build),
-// so the whole chain from event to viewer and overlay runs in a real browser.
+// so the whole chain from event to viewer and app runs in a real browser.
 const send = (page: Page, e: object) => page.evaluate((ev) => (window as any).__dispatch(ev), e);
 
-test('swipes change the file; pointing highlights Next and choosing presses it', async ({ page }) => {
+test('page and file events turn pages and change files; file bar and full screen events set them on or off', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('file-input').setInputFiles(['tests/fixtures/sample.png', 'tests/fixtures/sample.pdf']);
-  const footer = page.getByTestId('footer');
-  const current = page.getByTestId('sidebar').locator('[aria-current="true"]');
+  const footer = page.getByTestId('footer'), sidebar = page.getByTestId('sidebar');
+  const current = sidebar.locator('[aria-current="true"]');
   await expect(current).toHaveAttribute('title', 'sample.pdf'); // the last one added is open
   await expect(footer).toContainText('1 / 3');
-  await send(page, { type: 'swipe', hand: 'right', dir: 'right' }); // already the last file: stays
-  await expect(current).toHaveAttribute('title', 'sample.pdf');
-  await send(page, { type: 'swipe', hand: 'right', dir: 'left' });
-  await expect(current).toHaveAttribute('title', 'sample.png');
-  await send(page, { type: 'swipe', hand: 'right', dir: 'right' });
-  await expect(current).toHaveAttribute('title', 'sample.pdf');
-  await expect(footer).toContainText('1 / 3');
-
-  const box = (await page.getByRole('button', { name: 'Next' }).boundingBox())!, vp = page.viewportSize()!;
-  const at = { x: (box.x + box.width / 2) / vp.width, y: (box.y + box.height / 2) / vp.height };
-  await send(page, { type: 'pointer', hand: 'right', ...at });
-  await expect(page.getByTestId('gesture-dot')).toBeVisible();
-  await expect(page.getByTestId('gesture-ring')).toBeVisible();
-  await page.waitForTimeout(400); // rest on it, so it counts as pointed at
-  await send(page, { type: 'pointer', hand: 'right', ...at });
-  await send(page, { type: 'pointer-lost', hand: 'right' }); // the hand turns into a thumbs up
-  await expect(page.getByTestId('gesture-dot')).toHaveCount(0);
-  await send(page, { type: 'confirm', hand: 'right' });
+  await send(page, { type: 'page', dir: 1 });
   await expect(footer).toContainText('2 / 3');
+  await send(page, { type: 'page', dir: -1 });
+  await expect(footer).toContainText('1 / 3');
+  await send(page, { type: 'file', dir: 1 }); // already the last file: stays
+  await expect(current).toHaveAttribute('title', 'sample.pdf');
+  await send(page, { type: 'file', dir: -1 });
+  await expect(current).toHaveAttribute('title', 'sample.png');
+
+  await send(page, { type: 'sidebar', open: false });
+  await expect.poll(async () => (await sidebar.boundingBox())?.width).toBe(68);
+  await send(page, { type: 'sidebar', open: false }); // closed stays closed: not a toggle
+  await expect.poll(async () => (await sidebar.boundingBox())?.width).toBe(68);
+  await send(page, { type: 'sidebar', open: true });
+  await expect.poll(async () => (await sidebar.boundingBox())?.width).toBeGreaterThan(68);
+
+  await send(page, { type: 'fullscreen', on: true }); // not a click, so the browser refuses true full screen: the app fills the window
+  await expect(footer).toBeHidden();
+  await send(page, { type: 'fullscreen', on: true }); // on stays on
+  await expect(footer).toBeHidden();
+  await send(page, { type: 'fullscreen', on: false });
+  await expect(footer).toBeVisible();
+});
+
+test('a fist drag over a video moves through it: right goes forward', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('file-input').setInputFiles(['tests/fixtures/sample.mp4']);
+  await expect(page.getByTestId('footer')).toContainText('0:02');
+  await send(page, { type: 'drag', dx: 0.25, dy: 0 }); // a quarter of the camera frame: a quarter of the video
+  await expect.poll(() => page.evaluate(() => (window as any).__handle.position().index)).toBeGreaterThan(0.4);
 });

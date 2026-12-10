@@ -59,7 +59,6 @@ export const pdf: Viewer = {
         stretch();
         clearTimeout(sharp); sharp = setTimeout(() => void render(), 150);
       },
-      scroll: (dy) => el.scrollBy({ top: dy * el.clientHeight * 0.5 }),
       pan: (dx, dy) => el.scrollBy({ left: -dx * el.clientWidth, top: -dy * el.clientHeight }),
       targets: () => [],
       onChange: (fn) => { subs.add(fn); return () => subs.delete(fn); },

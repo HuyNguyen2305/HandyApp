@@ -36,8 +36,6 @@ test('the full screen gesture hides the sidebar and footer even when the browser
   await send({ type: 'fullscreen', on: true }); // not a click, so the browser may say no: the app then fills the window itself
   await expect(sidebar).toBeHidden();
   await expect(footer).toBeHidden();
-  await send({ type: 'pointer', hand: 'right', x: 0.5, y: 0.5 });
-  await expect(page.getByTestId('gesture-dot')).toBeVisible(); // the pointer still shows
   await send({ type: 'fullscreen', on: false });
   await expect(sidebar).toBeVisible();
   await expect(footer).toBeVisible();

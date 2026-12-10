@@ -17,20 +17,12 @@ it('shows a gesture label for 1.2 s; a new one replaces it and restarts the time
 it('tells the overlay about the hands seen only when they change, not on every camera frame', () => {
   const aim = createAim(), seen = vi.fn();
   aim.subscribe(seen);
-  aim.seen([{ hand: 'left', name: 'Fist' }]);
-  aim.seen([{ hand: 'left', name: 'Fist' }]);
+  aim.seen([{ hand: 'left', name: 'Fist', phase: 'seen' }]);
+  aim.seen([{ hand: 'left', name: 'Fist', phase: 'seen' }]);
   expect(seen).toHaveBeenCalledTimes(1);
   aim.seen([]);
   expect(aim.get().poses).toEqual([]);
   aim.seen(null); // gestures off
   expect(aim.get().poses).toBeNull();
   expect(seen).toHaveBeenCalledTimes(3);
-});
-
-it('moving the pointer keeps the hands and the label', () => {
-  const aim = createAim();
-  aim.seen([{ hand: 'right', name: 'Pointing' }]);
-  aim.say('Select');
-  aim.set({ x: 0.5, y: 0.5, hand: 'right' }, null);
-  expect(aim.get()).toMatchObject({ poses: [{ hand: 'right', name: 'Pointing' }], label: 'Select' });
 });

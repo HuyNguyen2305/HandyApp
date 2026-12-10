@@ -35,7 +35,7 @@ export const fist = (at?: Parameters<typeof hand>[1]) => hand({ thumb: 'curled',
 export const point = (at?: Parameters<typeof hand>[1]) => hand({ thumb: 'curled', fingers: { ...all('curled'), index: 'extended' } }, at);
 export const pinch = (amount: number, at?: Parameters<typeof hand>[1]) => hand({ thumb: 'extended', fingers: { ...all('curled'), index: 'extended' }, pinch: amount }, at);
 
-// A closed hand with the thumb pointing straight up (or down): the thumb knuckle stays, the tip is a palm width or more above (below) it.
+// A closed hand with the thumb pointing straight up: the thumb knuckle stays, the tip is a palm width or more above it.
 const thumbTo = (tipY: number, midY: number, at?: Parameters<typeof hand>[1]) => {
   const lm = hand({ thumb: 'extended', fingers: all('curled') }, at);
   const { x = 0.5, y = 0.8, scale = 0.2 } = at ?? {};
@@ -44,4 +44,10 @@ const thumbTo = (tipY: number, midY: number, at?: Parameters<typeof hand>[1]) =>
   return lm;
 };
 export const thumbUp = (at?: Parameters<typeof hand>[1]) => thumbTo(-1.6, -1.0, at);
-export const thumbDown = (at?: Parameters<typeof hand>[1]) => thumbTo(0.6, 0.0, at);
+
+// An L: thumb and index out, the rest curled, the hand turned a quarter so the index points sideways and the thumb up.
+export const lShape = (at?: Parameters<typeof hand>[1]) => {
+  const { x = 0.5, y = 0.8, scale = 0.2 } = at ?? {};
+  const lm = hand({ thumb: 'extended', fingers: { ...all('curled'), index: 'extended' } }, { x: 0, y: 0, scale: 1 });
+  return lm.map((p) => ({ x: x - p.y * scale, y: y + p.x * scale, z: 0 })); // (x, y) -> (-y, x): up becomes right
+};

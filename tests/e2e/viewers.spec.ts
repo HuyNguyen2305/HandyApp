@@ -191,18 +191,6 @@ test('video: volume() raises and lowers the volume and stays between 0 and 1', a
   await expect.poll(vol).toBe(0);
 });
 
-test('code: scroll() moves the code by half a screen', async ({ page }) => {
-  await page.setViewportSize({ width: 900, height: 320 });
-  await open(page, 'sample.rs');
-  await expect(page.locator('[data-testid="viewer-host"] pre.shiki')).toBeVisible();
-  const top = () => page.locator('[data-testid="viewer-host"] pre.shiki').evaluate((p) => p.parentElement!.scrollTop);
-  expect(await top()).toBe(0);
-  await page.evaluate(() => (window as any).__handle.scroll(1));
-  await expect.poll(top).toBeGreaterThan(40);
-  await page.evaluate(() => (window as any).__handle.scroll(-1));
-  await expect.poll(top).toBe(0);
-});
-
 test('image: pan() moves a zoomed picture with the hand and stops at its edges', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 400 }); // small, so the zoomed picture is wider than the pane
   await open(page, 'sample.png');
