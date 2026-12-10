@@ -1,10 +1,11 @@
 import type { GestureEvent, Recognizer } from './types';
 import type { HandFrame } from '../hands/types';
+import { pinchRecognizer } from './pinch';
 import { pointerRecognizer } from './pointer';
 
 // Priority order: the first recognizer decides first and can hide a hand from the rest.
 export function defaultRecognizers(): Recognizer[] {
-  return [pointerRecognizer()];
+  return [pinchRecognizer(), pointerRecognizer()];
 }
 
 export function createGestureEngine(recognizers: Recognizer[] = defaultRecognizers()) {
@@ -20,7 +21,9 @@ export function createGestureEngine(recognizers: Recognizer[] = defaultRecognize
           seen = { ...seen, hands, twoHandDistance: hands.length === 2 ? seen.twoHandDistance : null };
         }
       }
-      return out;
+      // A recognizer that lets go of a hand says pointer-lost, but the next one may point with it in the same frame.
+      const pointing = new Set(out.flatMap((e) => (e.type === 'pointer' ? [e.hand] : [])));
+      return out.filter((e) => !(e.type === 'pointer-lost' && pointing.has(e.hand)));
     },
   };
 }

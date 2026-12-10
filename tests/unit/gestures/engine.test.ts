@@ -19,6 +19,15 @@ describe('gesture engine', () => {
     expect(seen).toEqual([['right'], ['null']]);
   });
 
+  it('drops a pointer-lost when another recognizer pointed with the same hand this frame', () => {
+    const lost: Recognizer = { update: () => ({ events: [{ type: 'pointer-lost', hand: 'left' }, { type: 'pointer-lost', hand: 'right' }], owns: [] }) };
+    const pointed: Recognizer = { update: () => ({ events: [{ type: 'pointer', hand: 'left', x: 0.1, y: 0.2 }], owns: [] }) };
+    expect(createGestureEngine([lost, pointed]).update(frames().at(0, []))).toEqual([
+      { type: 'pointer-lost', hand: 'right' },
+      { type: 'pointer', hand: 'left', x: 0.1, y: 0.2 },
+    ]);
+  });
+
   it('with no recognizers returns nothing', () => {
     expect(createGestureEngine([]).update(frames().at(0, []))).toEqual([]);
   });
