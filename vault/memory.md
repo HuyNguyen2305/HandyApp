@@ -101,3 +101,9 @@ Key types:
 - **Clean full screen:** only the file, edge to edge, with nothing drawn over it.
 - **Code is read and present only,** because it is a presenting tool, not an editor.
 - **PowerPoint** is not rendered in the browser in Phase 1. Users export slides to PDF; a `.pptx` viewer is still an open question.
+
+## Hand tracking worker (checked 2026-12-10)
+
+- MediaPipe `HandLandmarker` runs in a Web Worker in Chrome, but **only as a classic (iife) worker**. As a Vite module worker in dev it fails: Vite appends `?import` to the WASM loader URL and the fetch fails. Plan: bundle the worker into `public/mediapipe/hand-worker.js` as an iife (by `scripts/copy-mediapipe.mjs`) and start it with `new Worker('/mediapipe/hand-worker.js')`, in dev and production alike.
+- The model file is `public/mediapipe/hand_landmarker.task` (7.8 MB, committed). The WASM files are copied from `node_modules` into `public/mediapipe/wasm/` (git-ignored) by `predev`, `prebuild` and the e2e server command.
+- With a real webcam it returned 21 landmarks per hand and `Left`/`Right` labels. **With two hands in view it sometimes labelled both `Left`.** The label of each hand is independent, so with two hands the side must be decided from their positions (the hand further left in the mirrored view is the left hand), and the label is only trusted for a single hand.
