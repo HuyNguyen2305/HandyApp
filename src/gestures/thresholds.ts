@@ -22,3 +22,7 @@ export const SCROLL_DEADBAND = 0.002; // distance from the last scroll before a 
 // Zoom: index and middle spreading (one hand), or both fists moving apart.
 export const ZOOM_DEADBAND = 0.03; // change of the gap, as a ratio of the last zoom, before a new zoom
 export const ZOOM_HOLD_S = 0.4; // after a zoom the hand stays claimed this long, so a pause does not turn into a scroll
+
+// Fist (all four fingers curled).
+export const FIST_MOVE = 0.01; // distance from the last pan before a new one, ignores a trembling hand
+export const PAN_GAIN = 2; // content distance per hand distance, in view widths

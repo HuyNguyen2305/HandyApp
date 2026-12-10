@@ -43,6 +43,7 @@ export const pdf: Viewer = {
       goTo,
       zoom(f) { zoom = Math.min(5, Math.max(0.25, zoom * f)); void render(); },
       scroll: (dy) => el.scrollBy({ top: dy * el.clientHeight * 0.5 }),
+      pan: (dx, dy) => el.scrollBy({ left: -dx * el.clientWidth, top: -dy * el.clientHeight }),
       targets: () => [],
       onChange: (fn) => { subs.add(fn); return () => subs.delete(fn); },
       destroy() { dead = true; resize.disconnect(); task?.cancel(); void loading.destroy(); subs.clear(); el.replaceChildren(); },

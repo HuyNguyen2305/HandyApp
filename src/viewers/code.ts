@@ -93,6 +93,7 @@ export const code: Viewer = {
       goTo,
       zoom() {},
       scroll: (dy) => box.scrollBy({ top: dy * box.clientHeight * 0.5 }),
+      pan: (dx, dy) => box.scrollBy({ left: -dx * box.clientWidth, top: -dy * box.clientHeight }),
       targets: () => fns.map((l, i) => ({ id: `fn-${i}`, rect: l.getBoundingClientRect(), role: 'block' as const })),
       onChange(fn) { subs.add(fn); return () => subs.delete(fn); },
       destroy: () => el.replaceChildren(),

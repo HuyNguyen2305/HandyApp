@@ -20,6 +20,7 @@ export const image: Viewer = {
         img.style.cssText = `width:${fit.w * scale}px;height:${fit.h * scale}px;max-width:none;max-height:none`;
       },
       scroll: (dy) => el.scrollBy({ top: dy * el.clientHeight * 0.5 }),
+      pan: (dx, dy) => el.scrollBy({ left: -dx * el.clientWidth, top: -dy * el.clientHeight }),
       targets: () => [],
       onChange: () => () => {},
       destroy() { URL.revokeObjectURL(url); el.replaceChildren(); },

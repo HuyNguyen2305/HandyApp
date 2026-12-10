@@ -172,6 +172,19 @@ test('code: scroll() moves the code by half a screen', async ({ page }) => {
   await expect.poll(top).toBe(0);
 });
 
+test('image: pan() moves a zoomed picture with the hand and stops at its edges', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 400 }); // small, so the zoomed picture is wider than the pane
+  await open(page, 'sample.png');
+  await expect(page.locator('[data-testid="viewer-host"] img')).toBeVisible();
+  await page.evaluate(() => (window as any).__handle.zoom(4));
+  const slot = () => page.locator('[data-slot]').evaluate((s) => s.scrollLeft);
+  expect(await slot()).toBe(0);
+  await page.evaluate(() => (window as any).__handle.pan(-0.2, 0)); // the hand moves left, so the picture moves left
+  await expect.poll(slot).toBeGreaterThan(20);
+  await page.evaluate(() => (window as any).__handle.pan(5, 0));
+  await expect.poll(slot).toBe(0);
+});
+
 test('code: a very large file skips highlighting and still opens', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('file-input').setInputFiles({ name: 'big.json', mimeType: 'application/json', buffer: Buffer.from('{"a":1}\n'.repeat(200_000)) });

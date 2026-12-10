@@ -1,4 +1,4 @@
-import { SCROLL_GAIN } from '../gestures/thresholds';
+import { PAN_GAIN, SCROLL_GAIN } from '../gestures/thresholds';
 import type { GestureEvent, Side } from '../gestures/types';
 import type { ViewerHandle } from '../viewers/contract';
 
@@ -30,6 +30,7 @@ export function createDispatcher({ handle, layer }: DispatchDeps): (e: GestureEv
       case 'pointer-lost':
         if (pointing?.hand === e.hand) { pointing = null; before = null; layer(null, null); }
         break;
+      case 'pan': h?.pan?.(e.dx * PAN_GAIN, e.dy * PAN_GAIN); break;
       case 'zoom': h?.zoom(e.factor); break;
       case 'choose': (targetAt(e.x, e.y) as HTMLElement | null)?.click(); break;
       case 'open': { const t = targetAt(e.x, e.y); if (t) { (t as HTMLElement).click(); fire(t, 'dblclick'); } break; }
