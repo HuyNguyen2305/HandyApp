@@ -170,7 +170,7 @@ test('code: after scrolling by hand, the label follows the scroll', async ({ pag
 test('video: playPause() plays and pauses the file', async ({ page }) => {
   await open(page, 'sample.mp4');
   const v = page.locator('[data-testid="viewer-host"] video');
-  await expect(v).toBeVisible();
+  await expect(page.getByTestId('footer')).toContainText('/ 0:02'); // the viewer is ready once its position shows
   await page.getByTestId('viewer-host').click({ position: { x: 5, y: 5 } });
   await page.evaluate(() => (window as any).__handle.playPause());
   await expect.poll(() => v.evaluate((x: HTMLVideoElement) => x.paused)).toBe(false);
@@ -181,7 +181,7 @@ test('video: playPause() plays and pauses the file', async ({ page }) => {
 test('video: volume() raises and lowers the volume and stays between 0 and 1', async ({ page }) => {
   await open(page, 'sample.mp4');
   const v = page.locator('[data-testid="viewer-host"] video');
-  await expect(v).toBeVisible();
+  await expect(page.getByTestId('footer')).toContainText('/ 0:02'); // the viewer is ready once its position shows
   const vol = () => v.evaluate((x: HTMLVideoElement) => x.volume);
   await page.evaluate(() => (window as any).__handle.volume(-0.4));
   await expect.poll(vol).toBeCloseTo(0.6, 2);
