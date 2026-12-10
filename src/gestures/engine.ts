@@ -19,8 +19,6 @@ const FINISHED = new Set<GestureEvent['type']>(['choose', 'open', 'options', 'sw
 
 export function createGestureEngine(recognizers: Recognizer[] = defaultRecognizers()) {
   let pauseUntil = -Infinity;
-  // The pointer always passes (it is only feedback), and so does the end of a drag (a drag must never be left open).
-  const passes = (e: GestureEvent) => e.type === 'pointer' || e.type === 'pointer-lost' || (e.type === 'drag' && e.phase === 'end');
   return {
     update(frame: HandFrame): GestureEvent[] {
       const out: GestureEvent[] = [];
@@ -38,7 +36,8 @@ export function createGestureEngine(recognizers: Recognizer[] = defaultRecognize
       const t = frame.time / 1000, kept: GestureEvent[] = [];
       for (const e of out) {
         if (e.type === 'pointer-lost' && pointing.has(e.hand)) continue;
-        if (!passes(e) && t < pauseUntil) continue;
+        // Only finished gestures wait: continuous ones (pointer, drag, pan, zoom, scroll, volume) would freeze or lose movement.
+        if (FINISHED.has(e.type) && t < pauseUntil) continue;
         kept.push(e);
         if (FINISHED.has(e.type)) pauseUntil = t + GESTURE_PAUSE_S;
       }
