@@ -101,3 +101,59 @@ Key types:
 - **Clean full screen:** only the file, edge to edge, with nothing drawn over it.
 - **Code is read and present only,** because it is a presenting tool, not an editor.
 - **PowerPoint** is not rendered in the browser in Phase 1. Users export slides to PDF; a `.pptx` viewer is still an open question.
+
+## Hand tracking worker (checked 2026-12-10)
+
+- MediaPipe `HandLandmarker` runs in a Web Worker in Chrome, but **only as a classic (iife) worker**. As a Vite module worker in dev it fails: Vite appends `?import` to the WASM loader URL and the fetch fails. Plan: bundle the worker into `public/mediapipe/hand-worker.js` as an iife (by `scripts/copy-mediapipe.mjs`) and start it with `new Worker('/mediapipe/hand-worker.js')`, in dev and production alike.
+- The model file is `public/mediapipe/hand_landmarker.task` (7.8 MB, committed). The WASM files are copied from `node_modules` into `public/mediapipe/wasm/` (git-ignored) by `predev`, `prebuild` and the e2e server command.
+- With a real webcam it returned 21 landmarks per hand and `Left`/`Right` labels. **With two hands in view it sometimes labelled both `Left`.** The label of each hand is independent, so with two hands the side must be decided from their positions (the hand further left in the mirrored view is the left hand), and the label is only trusted for a single hand.
+
+## Hand tracking foundation (built 2026-12-10)
+
+- **Pipeline:** camera frame (480 px wide `ImageBitmap`, one in flight) -> classic worker running MediaPipe `HandLandmarker` (2 hands) -> `hand-model` (flip x to the user's mirrored view, drop hands whose palm width is under `reachToMinSize(reach)`, side by label for one hand or by position for two, one-euro smoothing minCutoff 1.0 / beta 0.05) -> `describe` (finger extended/curled with a two-frame debounce, pinch = thumb-index distance / (1.5 x palm width), wrist velocity in frame widths per second, wrist distance for two hands) -> `HandFrame`.
+- **Reach:** `Profile.reach` is 0..1 per mode, `minSize = 0.25 - 0.23 x reach`. Defaults desktop 0.75 (about 0.078), projector 0.9 (about 0.043). Old profiles without it load with the defaults.
+- **Camera lifecycle:** opening Settings starts the camera, closing it stops every track. `start()` after `stop()` begins a fresh run; the hidden tab sends no frames.
+- **Test hook:** e2e builds use `--mode e2e` and expose `window.__handle`. Hand tests need Chrome's fake camera flags (see `playwright.config.ts`); clip tests run only when the `.mjpeg` files exist.
+- Thresholds are plain geometry and untuned on real hands; retune on recorded frames.
+
+## Gesture control (built 2026-12-10)
+
+- **Flow:** tracker frames -> `createGestureEngine()` (recognizers in priority order; a recognizer that owns a hand hides it from the ones after it) -> `GestureEvent`s -> `createDispatcher()` (`src/ui/dispatch.ts`) -> `ViewerHandle` / UI. Order: two-fist zoom, thumb, pinch, fist, two-finger spread, two-finger scroll, swipe, pointer. All numbers are in `src/gestures/thresholds.ts` (times in seconds; `frame.time` is milliseconds).
+- **Shared pose, shared rules:** two-finger zoom and scroll use the same pose (index + middle out); zoom owns the hand only while the gap changes by more than 0.1 palm widths. A fist that just closed from a palm (0.5 s) or was let go of by a pair is "disarmed": it neither pans nor plays/pauses until it has moved 0.03.
+- **ViewerHandle additions (all optional):** `scroll(dy)`, `pan(dx, dy)` (content follows the hand), `volume(delta)`, `playPause()`. A viewer without one ignores the gesture.
+- **Full screen:** a hand gesture is not a click, so the browser may refuse `requestFullscreen`. The app then fills the window itself (`appFull`: sidebar and footer hidden, Esc leaves). F11 gives true full screen.
+- **Camera:** `Profile.gestures` (default false). On = the camera runs for the whole session; the Settings preview does not stop it. Turning it off with Settings open keeps the preview until Settings closes.
+- **Dialogs:** a modal dialog covers everything outside it, so `AimLayer` draws inside the open `dialog`; a confirm presses the dialog's `[data-gesture-default]` button (Done, Open).
+- **Full screen by hand:** fist held still 0.3 s then open palm = on; open palm held 0.3 s then a fist that stays still 0.3 s = off. Moving fists pan instead.
+- **Swipes** left/right select the previous/next file (the user's list); pages are reached by the pinch-hold-move scrub.
+- **Test hooks (e2e build only):** `window.__handle` (viewer) and `window.__dispatch(event)` (the dispatcher).
+- **Rulings made while building** (see git log and the ledger notes in `vault/gestures.md`): pointer ignores the thumb; pinch needs thumb or index extended; choose = click, open = click + dblclick, options = `contextmenu` event; confirm presses what was pointed at in the last 3 s, else the open dialog's main button.
+
+## Speed fixes after the first real try (2026-12-10)
+
+- **Measured on the user's laptop (Chrome, localhost):** camera 640x480 at 30 fps. MediaPipe on the CPU: 125 ms a frame (the worker managed 5.2 frames/s, 170 ms round trip). On the GPU: 24 ms (worker: 18 ms round trip, 22 frames/s). The worker now asks for the GPU and falls back to the CPU.
+- **Smoothing:** the one-euro BETA was 0.05, far too small for coordinates in frame fractions: ~130 ms lag, 0.4-0.5 s to catch up after a fast move, and a real swipe never reached the swipe speed. BETA = 10 now: ~11 ms lag, full swipe speed, tremble kept to about a third. `tests/unit/gestures/pipeline.test.ts` runs the whole chain (hand model + describer + engine) so the filter can no longer hide from the gesture tests.
+- **Pause after a gesture:** the user asked for about 1 s. After a finished gesture (swipe, choose, open, options, full screen, play/pause, confirm, file bar) the engine ignores other finished gestures for `GESTURE_PAUSE_S` = 1 s. Continuous gestures (pointer, drag, pan, zoom, scroll, volume) always pass: holding them back froze a pan, and dropped a drag's start (review, 2026-12-10).
+- **Second try (2026-12-10), "slow on detection":** detection was on the GPU (18 ms a frame), but the webcam (USB2.0 HD UVC WebCam) was sending only 7.5 frames a second with a nearly black picture (average brightness 18 of 255). In low light it slows itself to gather light; it ignored a minimum frame rate and refused manual exposure. The fix is light on the hands. Settings now shows "Camera N frames/s · detection on the GPU/CPU, N frames/s, N ms each" and warns below 15 camera frames a second.
+- **Dev server gotcha:** editing a file in several quick writes can make Vite's live reload serve a half-written module that the browser keeps (once `dispatch.ts` came through empty, once `tracker.stats` was missing). Write each file once; if the app acts strangely after edits, restart the dev server and hard-reload (Ctrl+Shift+R).
+
+## Third try (2026-12-10): "takes a very long time to respond, I don't know if it is working"
+
+- **Two gestures never fired** through the real chain (the unit tests skipped the smoothing and the finger debounce): a quick pinch tap became a drag (the thumb closing moved the pinch point; drags now follow the wrist), and an open hand closing into a fist was taken by the pinch recognizer for good (a press now lets go when the hand reads as a fist). `tests/unit/gestures/pipeline.test.ts` runs the whole chain for these.
+- **Measured response, from the motion to the action, 30 frames/s:** swipe 0.17 s, zoom 0.13 s, pan 0.23 s, full screen on 0.03 s / off 0.37 s, choose 0.57 s (0.35 s of it waits for a double pinch), confirm on lowering the thumb, play/pause 2 s by design.
+- **Feedback overlay:** the hand shapes seen and, below them, the last gesture's name (1.2 s), at the top centre (top right covered the Settings button). Built in `ui/feedback.ts` (`labelFor`, `poseOf`) and the aim store (`seen`, `say`).
+- **The hand relaxing is not a gesture (the user's rule):** after a zoom or full-screen change, the opposite motion is ignored until the hand changes shape or leaves the camera. A timer cannot tell "spread, look, relax" from "spread, look, zoom out on purpose"; only a change of shape can. Recognizers keep a direction per engagement (`dir`/`way` in spread.ts) or a `spent` flag on a pose run (fist.ts).
+- **Review fixes:** play/pause no longer also turns full screen on when the fist opens; detection falls back to the CPU if the GPU fails mid-session (`hands/detector.ts`); the camera frame count re-arms its callback before grabbing and ignores gaps over 1 s.
+- **Not reproduced:** the reviewer's worry that the lighter smoothing makes a half-closed pinch flicker; a test with a trembling half-pinch passes.
+
+## Fourth try (2026-12-10): "it only works the first time; real time, no delay; zoom one smooth expand and contract"
+
+- **Why repeats failed:** the 1 s pause (the user's earlier idea) blocked a second swipe, click or confirm within 1 s; a fist made from an open hand never played/paused; full screen could only be left by lowering the hand. Repeat tests in `pipeline.test.ts` ("every gesture works again and again") pin all of it.
+- **Now:** no pause; swipe cooldown only for the other direction; click on release (0 ms; a double pinch is click then open); fist to palm toggles full screen; any still fist plays/pauses after 2 s.
+- **Smooth zoom:** slop ZOOM_STEP 0.1 to start, then ZOOM_FOLLOW 0.03 palm widths per step, at most ZOOM_MAX_STEP 1.15x per frame with the rest carried over. The PDF viewer stretches the canvas at once and draws it sharp 150 ms after the last step into a new canvas (the old one stays until the new is done); before, each step blanked the page. Image zoom is CSS, fine; code, text, epub and video ignore zoom.
+
+## Fifth round (2026-12-10): thumbs up clicks, thumb + index zooms, gesture 10 dropped
+
+- **User decisions (AskUserQuestion):** click and confirm are one thumbs up ("pointer to thumbs up becomes the mouse"); open and "more options" removed; pinch + move still drags; the V shape only scrolls; the click fires when the thumb comes down; gesture 10 (palm to fist leaves full screen) dropped, 9 toggles.
+- **Thumb + index zoom** (`spread.ts`): distance in palm lengths (wrist to middle knuckle), because the palm width shrinks when the hand turns (an L-hand turning changed it 0.14). The thumb's finger state is not checked: moving toward the index it reads as curled (describer rule: tip farther from the pinky knuckle than its IP joint). Starts after 0.06 s of one-way motion and 0.25 palm lengths; yields at a touch; ignores the opening after a touch until the fingers pause (else every drag release zoomed in up to 2.8x).
+- **Click memory** 1.5 s (was 3 s); resting on nothing forgets the last target.

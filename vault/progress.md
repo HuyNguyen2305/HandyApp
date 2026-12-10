@@ -2,14 +2,25 @@
 
 Read this first in every session. It says which step we are on, what to do next and what comes after. The full detail of each step (files, interfaces, test cases) is in `docs/superpowers/plans/2026-12-09-hand-remote-app-plan.md` under "Task N". For rules see [[CLAUDE]], and for business logic see [[memory]].
 
-## ▶ Current step: Step 5, code, markdown/text and EPUB viewers
+## ▶ Current step: Phase 2 step 5 built (gesture control); waiting for your real-hand captures and a try-out
 
-- Step 4 is built on branch `step-4-viewers` (on top of `step-3-layout`, not merged). The stub handle is gone: `ViewerHost` mounts `viewerFor(kind)` and falls back to `unsupported` if mounting throws.
-- A new kind is one `src/viewers/<kind>.ts` plus a line in `registry.ts`.
+- Built on branch `phase-2-plan` (not merged, not pushed). Foundation plan: `docs/superpowers/plans/2026-12-10-hand-tracking-foundation-plan.md`. Gesture plan: `docs/superpowers/plans/2026-12-10-gesture-control-plan.md`; design `docs/superpowers/specs/2026-12-10-gesture-control-design.md`; the user's list is `vault/gestures.md`.
+- **What works (tested with synthetic hands and, for the app wiring, with events sent to the dispatcher in a real browser):** pointer and highlight, choose / open / options, drag-to-scrub, swipes (left = previous, right = next, up/down = scroll), two-finger scroll of the file bar, two-finger spread zoom, two-fist zoom, fist drag pans, fist held 2 s plays/pauses, fist<->palm toggles full screen (falls back to a window-filling mode when the browser refuses), thumb up confirm, thumb hold volume, thumb up + swipe right toggles the file bar.
+- **Gestures are off by default:** tick "Control with hand gestures" in Settings; that turns the camera on.
+- **First real try (2026-12-10):** worked but was hard to trigger and slow. Fixed: hand detection now on the GPU (5 -> 22 frames/s on the user's laptop), smoothing lag 130 ms -> 11 ms, swipes no longer flattened, and a 1 s pause after each finished gesture (the user's idea). Needs a second try.
+- **Third try (2026-12-10):** "takes a very long time to respond, I don't know if it is working". Fixed two gestures that never fired (pinch tap, palm to fist), the review findings, added the feedback overlay, and the user's rule that the hand relaxing after an expanding gesture is not read. Needs a fourth try.
+- **Fourth try (2026-12-10):** "only works the first time; real time, no delay; smooth zoom". Removed the 1 s pause, made every gesture repeat, click on release, fist-to-palm toggles, smooth two-finger zoom, PDF zoom without blanking. Needs a fifth try.
+- **Fifth round (2026-12-10):** thumb + index zoom (the user's natural motion), thumbs up = click + confirm, pinch only drags, gesture 10 dropped. Needs a try; ask for "Copy frame JSON" of an L-hand at rest and the middle of a slow zoom.
+- **Review of the fifth round (2026-12-10):** fixed: letting go of a drag halfway zoomed in (spread now uses the drag's PINCH_ON/PINCH_OFF); the thumbs-up click with two hands in view (hover per hand); a second thumbs up after opening a dialog. Ruled: the zoom out while closing onto the index is inherent (capped by a test at 0.6x).
+- **NOT yet verified with real hands:** every threshold in `src/gestures/thresholds.ts` is a first guess. Next: the user tries each gesture and sends "Copy frame JSON" captures (fist, point, pinch, thumb up, open palm) saved as `tests/fixtures/hands/<name>.json`; `tests/unit/gestures/replay.test.ts` then checks them (it skips what is missing). Check especially that a real fist is not read as a pinch (`pinchShape` in `pinch.ts`).
+- **Open questions for the user:** (1) what should "more options" (hold pinch) show? Today it only sends a `contextmenu` event, nothing shows. (2) choose and open both click today; what should open do differently? (3) swipe left/right now changes the previous/next **file**, as your list says; pages of a file are reached only by pinch-hold-move (scrub). Do you also want swipes to turn pages? Flip the direction in `dispatch.ts` if it feels backwards. (4) Camera status for gestures shows only as a notice when it fails.
+- Review rule: Phase 2 step 5 is reviewed in groups (tasks 1-3, 4-6, 7-9) and once over the whole branch (`/code-review high`); its findings are fixed.
+- Untested without a network: YouTube and Vimeo play/pause and volume. Deferred minors are in the log below.
+- Open: connect Cloudflare Pages (optional); merge `phase-2-plan` (the user decides).
 
 ## How to work a step
 
-**Review rule:** after every 3 steps, run `ponytail-review` and `/code-review` on the diff since the last review and fix the findings. Steps 2-4 are reviewed. Steps 5-7 are next, after Step 7.
+**Review rule:** after every 3 steps, run `ponytail-review` and `/code-review` on the diff since the last review and fix the findings. Steps 2-4 and 5-7 are reviewed. The next review is after the third Phase 2 step.
 
 1. Read that step's "Task N" section in the plan.
 2. Write the failing test first and run it to watch it fail.
@@ -43,7 +54,7 @@ Read this first in every session. It says which step we are on, what to do next 
 - [x] **Step 7: Settings panel and profile.**
   - Files: `src/settings/profile.ts`, `src/ui/SettingsPanel.tsx`.
   - Done-test: the defaults are right. Save→load and export→import round-trip. Importing `{version:2}` or bad JSON throws and leaves the stored profile unchanged. The Desktop/Projector buttons set `aria-pressed`.
-- [ ] **Phase 1 wrap-up.**
+- [x] **Phase 1 wrap-up.** Done; merged. Cloudflare Pages is still optional and open.
   - A full `ponytail-audit`.
   - Connect Cloudflare Pages (build `npm run build`, output `dist`).
   - Merge the work into `main` through one pull request from the current step branch. `origin/main` has the merge commit of PR #4, so merge `origin/main` into the branch first. `phase-1` is stale and is not used.
@@ -67,7 +78,7 @@ Read this first in every session. It says which step we are on, what to do next 
 ## Phase 2: hand gestures (not started; only after every Phase 1 function works well)
 
 1. Hand tracking with MediaPipe in a Web Worker
-2. Rust→WASM gesture engine
+2. TypeScript gesture engine (Rust optional later)
 3. Snap targets and two-hand highlights
 4. Rules table
 5. Gesture Studio and calibration
@@ -79,6 +90,7 @@ Read this first in every session. It says which step we are on, what to do next 
 
 ## Log
 
+- **2026-12-10 (Phase 2 foundation):** worker (classic iife, built by `scripts/copy-mediapipe.mjs`), tracker with injectable deps, hand model (mirror fix, two-hand sides by position, single-hand side kept through label flicker, one-euro smoothing), describer (fingers, pinch, velocity, two-hand distance), `reach` per mode, debug view. Review fixed: start-after-stop, unguarded `play()`, label flicker. Deferred minors: worker silent frame drop can freeze `busy`; stale frame stays copyable after errors; playwright `testIgnore` regex matches absolute paths; 5 MB text cap is slow (2-13 s). 73 unit and 34 e2e tests pass.
 - **2026-12-10 (`ponytail-audit`):** all 9 findings fixed. PDF and image zoom work (children centre with `margin:auto`; the PDF canvas has no size cap; the image is resized, not transformed); text and code read at most 5 MB; Shiki loads only the grammars `kinds.ts` can send (dist 13 MB to 6 MB, 328 to 54 files); the Content-Security-Policy lives in `vite.config.ts` (served by preview, emitted as `dist/_headers`, e2e runs under it); e2e builds with `--mode e2e`, which exposes `window.__handle`; dropped `@types/vimeo__player` and `--passWithNoTests`; README written; YouTube polling notifies only on change (no test). 38 unit and 30 e2e tests pass.
 - **2026-12-10 (`/code-review` of Steps 5-7):** 10 findings, 9 fixed. Text viewer reaches a short last page; `t=1m30s` start times; YouTube players are destroyed on embed errors and other errors fall back to the unsupported card; EPUB only moves when the chapter reads, with guards for `%` names and missing manifest ids; camera ids hidden until permission; export revokes its URL late; a slow profile load no longer overrides an earlier change (no test). Not changed: the `code.ts` fallback chain and regex limits (documented shortcut). 38 unit and 27 e2e tests pass.
 - **2026-12-10 (review of Steps 5-7):** `ponytail-review` found 12 issues; all fixed with tests first. EPUB: CSP blocks network, `../` hrefs resolve, stale chapter reads dropped. Code viewer: follows hand scrolling, plain text above 1 MB, top-level arrow functions count. Video links: YouTube start-up timeout (10 s), Vimeo player destroyed on failure. Settings button in the sidebar; keys ignored inside dialogs; the profile DB connection closes after each use. 32 unit and 24 e2e tests pass. `/code-review` not yet run.

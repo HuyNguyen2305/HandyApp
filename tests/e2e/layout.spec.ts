@@ -27,6 +27,28 @@ test('sidebar, footer, keyboard and full screen follow the real fullscreen state
   await expect(footer).toBeVisible();
 });
 
+test('the full screen gesture hides the sidebar and footer even when the browser refuses real full screen, and Esc or the gesture brings them back', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('file-input').setInputFiles(pdf);
+  const sidebar = page.getByTestId('sidebar'), footer = page.getByTestId('footer');
+  const send = (e: object) => page.evaluate((ev) => (window as any).__dispatch(ev), e);
+  await expect(footer).toBeVisible();
+  await send({ type: 'fullscreen', on: true }); // not a click, so the browser may say no: the app then fills the window itself
+  await expect(sidebar).toBeHidden();
+  await expect(footer).toBeHidden();
+  await send({ type: 'pointer', hand: 'right', x: 0.5, y: 0.5 });
+  await expect(page.getByTestId('gesture-dot')).toBeVisible(); // the pointer still shows
+  await send({ type: 'fullscreen', on: false });
+  await expect(sidebar).toBeVisible();
+  await expect(footer).toBeVisible();
+  await send({ type: 'fullscreen', on: true });
+  await expect(footer).toBeHidden();
+  if (await page.evaluate(() => document.fullscreenElement === null)) { // the window-filling mode: Esc leaves it
+    await page.keyboard.press('Escape');
+    await expect(footer).toBeVisible();
+  }
+});
+
 test('removing the selected file selects another, then returns to the start screen', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('file-input').setInputFiles(['tests/fixtures/sample.pdf', 'tests/fixtures/sample.png']);

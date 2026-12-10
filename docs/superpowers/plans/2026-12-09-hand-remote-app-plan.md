@@ -165,7 +165,7 @@ tests/fixtures/                     sample.pdf (3 pages), sample.png, sample.mp4
 
 ## Phase 2 (separate plan, after Phase 1 ships)
 
-Hand tracking (MediaPipe in a Web Worker), Rust→WASM gesture engine, snap targets and highlights, rules table, Gesture Studio and calibration, Projector-view tuning. Each drives the `ViewerHandle` from Task 4.
+Hand tracking (MediaPipe in a Web Worker), TypeScript gesture engine (Rust optional later), snap targets and highlights, rules table, Gesture Studio and calibration, Projector-view tuning. Each drives the `ViewerHandle` from Task 4.
 
 ## Open questions
 

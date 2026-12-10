@@ -21,9 +21,9 @@ const CSP = [
 export default defineConfig({
   plugins: [
     react(),
-    { name: 'pages-headers', generateBundle() { this.emitFile({ type: 'asset', fileName: '_headers', source: `/*\n  Content-Security-Policy: ${CSP}\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n` }); } },
+    { name: 'pages-headers', generateBundle() { this.emitFile({ type: 'asset', fileName: '_headers', source: `/*\n  Content-Security-Policy: ${CSP}\n  Permissions-Policy: camera=(self)\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n` }); } },
   ],
-  preview: { headers: { 'Content-Security-Policy': CSP } },
+  preview: { headers: { 'Content-Security-Policy': CSP, 'Permissions-Policy': 'camera=(self)' } },
   test: {
     environment: 'jsdom',
     globals: true,

@@ -104,6 +104,13 @@ test('video link: a direct .mp4 plays and seeks', async ({ page }) => {
   await page.route('https://example.test/clip.mp4', (r) => r.fulfill({ path: 'tests/fixtures/sample.mp4', contentType: 'video/mp4' }));
   await paste(page, 'https://example.test/clip.mp4');
   await expect(page.getByTestId('footer')).toContainText('0:00 / 0:02');
+  const paused = () => page.locator('[data-testid="viewer-host"] video').evaluate((v: HTMLVideoElement) => v.paused);
+  await page.getByTestId('viewer-host').click({ position: { x: 5, y: 5 } }); // a click first, as a presenter has: the browser then lets the video play
+  expect(await paused()).toBe(true);
+  await page.evaluate(() => (window as any).__handle.playPause());
+  await expect.poll(paused).toBe(false);
+  await page.evaluate(() => (window as any).__handle.playPause());
+  await expect.poll(paused).toBe(true);
 });
 
 test('video link: YouTube error 101/150 offers Open on YouTube', async ({ page }) => {
@@ -158,6 +165,55 @@ test('code: after scrolling by hand, the label follows the scroll', async ({ pag
   await expect(page.getByTestId('footer')).toContainText('fn 1 / 4');
   await page.locator('[data-testid="viewer-host"] pre.shiki').evaluate((p) => { p.parentElement!.scrollTop = 1e6; });
   await expect(page.getByTestId('footer')).not.toContainText('fn 1 / 4');
+});
+
+test('video: playPause() plays and pauses the file', async ({ page }) => {
+  await open(page, 'sample.mp4');
+  const v = page.locator('[data-testid="viewer-host"] video');
+  await expect(page.getByTestId('footer')).toContainText('/ 0:02'); // the viewer is ready once its position shows
+  await page.getByTestId('viewer-host').click({ position: { x: 5, y: 5 } });
+  await page.evaluate(() => (window as any).__handle.playPause());
+  await expect.poll(() => v.evaluate((x: HTMLVideoElement) => x.paused)).toBe(false);
+  await page.evaluate(() => (window as any).__handle.playPause());
+  await expect.poll(() => v.evaluate((x: HTMLVideoElement) => x.paused)).toBe(true);
+});
+
+test('video: volume() raises and lowers the volume and stays between 0 and 1', async ({ page }) => {
+  await open(page, 'sample.mp4');
+  const v = page.locator('[data-testid="viewer-host"] video');
+  await expect(page.getByTestId('footer')).toContainText('/ 0:02'); // the viewer is ready once its position shows
+  const vol = () => v.evaluate((x: HTMLVideoElement) => x.volume);
+  await page.evaluate(() => (window as any).__handle.volume(-0.4));
+  await expect.poll(vol).toBeCloseTo(0.6, 2);
+  await page.evaluate(() => (window as any).__handle.volume(5));
+  await expect.poll(vol).toBe(1);
+  await page.evaluate(() => (window as any).__handle.volume(-5));
+  await expect.poll(vol).toBe(0);
+});
+
+test('code: scroll() moves the code by half a screen', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 320 });
+  await open(page, 'sample.rs');
+  await expect(page.locator('[data-testid="viewer-host"] pre.shiki')).toBeVisible();
+  const top = () => page.locator('[data-testid="viewer-host"] pre.shiki').evaluate((p) => p.parentElement!.scrollTop);
+  expect(await top()).toBe(0);
+  await page.evaluate(() => (window as any).__handle.scroll(1));
+  await expect.poll(top).toBeGreaterThan(40);
+  await page.evaluate(() => (window as any).__handle.scroll(-1));
+  await expect.poll(top).toBe(0);
+});
+
+test('image: pan() moves a zoomed picture with the hand and stops at its edges', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 400 }); // small, so the zoomed picture is wider than the pane
+  await open(page, 'sample.png');
+  await expect(page.locator('[data-testid="viewer-host"] img')).toBeVisible();
+  await page.evaluate(() => (window as any).__handle.zoom(4));
+  const slot = () => page.locator('[data-slot]').evaluate((s) => s.scrollLeft);
+  expect(await slot()).toBe(0);
+  await page.evaluate(() => (window as any).__handle.pan(-0.2, 0)); // the hand moves left, so the picture moves left
+  await expect.poll(slot).toBeGreaterThan(20);
+  await page.evaluate(() => (window as any).__handle.pan(5, 0));
+  await expect.poll(slot).toBe(0);
 });
 
 test('code: a very large file skips highlighting and still opens', async ({ page }) => {
@@ -252,6 +308,39 @@ test('pdf: zooming in makes the page bigger than the pane', async ({ page }) => 
   await expect.poll(width).toBeGreaterThan(before * 1.8);
 });
 
+// The user, 2026-12-10: two fingers adjust the zoom smoothly, so a viewer gets about 30 small zoom steps a second.
+test('pdf: a smooth zoom (many quick small steps) grows the page at once and never blanks it', async ({ page }) => {
+  await open(page, 'sample.pdf');
+  const host = page.getByTestId('viewer-host');
+  await expect(host.locator('canvas')).toHaveCount(1);
+  // How much of the page is ink (dark pixels): a cleared or half-drawn page shows only its white background.
+  const ink = () => page.evaluate(() => {
+    const c = document.querySelector('[data-testid="viewer-host"] canvas') as HTMLCanvasElement, small = document.createElement('canvas');
+    small.width = small.height = 64;
+    const g = small.getContext('2d')!; g.drawImage(c, 0, 0, 64, 64);
+    const d = g.getImageData(0, 0, 64, 64).data; let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && d[i] < 160) n++;
+    return n;
+  });
+  await expect.poll(ink).toBeGreaterThan(0); // the first render is on screen
+  const steps = await page.evaluate(async () => {
+    const shown = () => document.querySelector('[data-testid="viewer-host"] canvas') as HTMLCanvasElement;
+    const inkOf = (c: HTMLCanvasElement) => { const s = document.createElement('canvas'); s.width = s.height = 64; const g = s.getContext('2d')!; g.drawImage(c, 0, 0, 64, 64); const d = g.getImageData(0, 0, 64, 64).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && d[i] < 160) n++; return n; };
+    const before = shown().getBoundingClientRect().width, out: { grew: number; ink: number }[] = [];
+    for (let i = 0; i < 20; i++) {
+      (window as any).__handle.zoom(1.03);
+      await new Promise((r) => requestAnimationFrame(r));
+      const c = shown();
+      out.push({ grew: c.getBoundingClientRect().width / before, ink: inkOf(c) });
+    }
+    return out;
+  });
+  steps.forEach((s, i) => expect(s.grew).toBeCloseTo(1.03 ** (i + 1), 1)); // follows every step at once
+  expect(steps.map((s) => s.ink > 0)).toEqual(steps.map(() => true)); // the page never goes blank
+  await expect.poll(ink).toBeGreaterThan(0); // the sharp render after the zoom is on screen too
+  await expect(host.locator('canvas')).toHaveCount(1);
+});
+
 test('image: zooming in grows the picture and its left edge stays reachable', async ({ page }) => {
   await open(page, 'sample.png');
   const img = page.locator('[data-testid="viewer-host"] img');
@@ -266,5 +355,6 @@ test('image: zooming in grows the picture and its left edge stays reachable', as
 test('text: a huge file is cut at a limit instead of freezing the tab', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('file-input').setInputFiles({ name: 'huge.log', mimeType: 'text/plain', buffer: Buffer.alloc(6_000_000, 'x\n') });
-  await expect(page.getByTestId('viewer-host')).toContainText('file was cut at 5 MB', { timeout: 15_000 });
+  // Checked inside the page: copying 5 MB of text to the test on every poll made this flaky.
+  await expect.poll(() => page.evaluate(() => document.querySelector('[data-testid="viewer-host"] pre')?.textContent?.endsWith('The file was cut at 5 MB.)') ?? false), { timeout: 30_000 }).toBe(true);
 });
