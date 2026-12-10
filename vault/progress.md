@@ -69,7 +69,7 @@ Read this first in every session. It says which step we are on, what to do next 
 ## Phase 2: hand gestures (not started; only after every Phase 1 function works well)
 
 1. Hand tracking with MediaPipe in a Web Worker
-2. Rust→WASM gesture engine
+2. TypeScript gesture engine (Rust optional later)
 3. Snap targets and two-hand highlights
 4. Rules table
 5. Gesture Studio and calibration
