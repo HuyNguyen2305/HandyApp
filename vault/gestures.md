@@ -1,4 +1,24 @@
-# Gesture list (from the user, 2026-12-10)
+# New set (agreed with the user 2026-12-10, built the same day; replaces everything below)
+
+Rules: no pointer (the user: "all of the features are embedded in our hand gestures"). Each gesture does exactly one thing: no toggles except play/pause, no meaning that changes with the file (except the fist on a video). A shape is either moved or held, never both. One hand, either hand: hold the shape until the app names it (about 0.3 s), then move or keep holding. A moving gesture fires once; the next needs the hand back at rest (one open palm, or the hand lowered). That rest is the delay between gestures (the user now wants one; the old "no delay" rule is gone).
+
+| Shape | What it does |
+|---|---|
+| One open palm, or hand lowered | Rest |
+| Point, move left / right | Previous / next page |
+| Point, move up / down | Full screen on / off |
+| V, move left / right | Previous / next file |
+| V, move up / down | Open / close the file bar |
+| Fist, move | Drag the file around; up/down on a long document scrolls; sideways on a video moves through it |
+| Pinch (thumb and index tips touching), held | Zoom out slowly (start at about 25% a second) |
+| Three fingers out (thumb, index, middle, apart), held | Zoom in slowly |
+| Two open palms, apart / together | Zoom in / out |
+| Thumbs up / down, held | Volume up / down, repeating every 0.5 s |
+| L (thumb up, index pointing sideways), held | Play / pause |
+
+Dropped: confirm (dialogs are opened and closed with the mouse); separate scroll (part of the fist drag). Shapes from the trained model: open palm, fist, point, V, thumbs up/down. Our own rules: pinch, three fingers, L (checked first; each is close to a model shape).
+
+# Old gesture list (from the user, 2026-12-10; replaced by the new set above, kept as history)
 
 Either hand unless noted.
 
