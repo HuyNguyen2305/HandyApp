@@ -7,8 +7,8 @@ Rules: no pointer (the user: "all of the features are embedded in our hand gestu
 | One open palm, or hand lowered | Rest |
 | Point, move left / right | Previous / next page |
 | Point, move up / down | Full screen on / off |
-| V, move left / right | Previous / next file |
-| V, move up / down | Open / close the file bar |
+| Two-finger point (index and middle out, held together), move left / right | Previous / next file (the user, 2026-12-10: V sideways was hard to use). Up / down does nothing |
+| V (index and middle spread), move up / down | Open / close the file bar. Left / right does nothing |
 | Fist, move | Drag the file around; up/down on a long document scrolls; sideways on a video moves through it |
 | Pinch (thumb and index tips touching), held | Zoom out slowly (start at about 25% a second) |
 | Three fingers out (thumb, index, middle, apart), held | Zoom in slowly |
@@ -16,7 +16,7 @@ Rules: no pointer (the user: "all of the features are embedded in our hand gestu
 | Thumbs up / down, held | Volume up / down, repeating every 0.5 s |
 | L (thumb up, index pointing sideways), held | Play / pause |
 
-Dropped: confirm (dialogs are opened and closed with the mouse); separate scroll (part of the fist drag). Shapes from the trained model: open palm, fist, point, V, thumbs up/down. Our own rules: pinch, three fingers, L (checked first; each is close to a model shape).
+Dropped: confirm (dialogs are opened and closed with the mouse); separate scroll (part of the fist drag). Shapes from the trained model: open palm, fist, point, V, thumbs up/down. Our own rules: pinch, three fingers, two-finger point, L (checked first; each is close to a model shape). The two-finger point and the V differ only in the gap between the index and middle tips (under 1.6 times their knuckles' gap: together).
 
 # Old gesture list (from the user, 2026-12-10; replaced by the new set above, kept as history)
 

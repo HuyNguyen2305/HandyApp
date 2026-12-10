@@ -9,7 +9,7 @@ const recordings = Object.values(files).flat();
 
 // The check page stores the model's label in its own words; these are the model's names.
 const RAW: Record<string, string> = { 'Open palm': 'Open_Palm', Fist: 'Closed_Fist', Point: 'Pointing_Up', V: 'Victory', 'Thumbs up': 'Thumb_Up', 'Thumbs down': 'Thumb_Down', 'I love you (unused)': 'ILoveYou', 'No shape': 'None' };
-const EXPECT: Record<string, Shape> = { 'Open palm': 'palm', Point: 'point', V: 'v', Fist: 'fist', Pinch: 'pinch', 'Three fingers': 'three', L: 'l', 'Thumbs up': 'thumbUp', 'Thumbs down': 'thumbDown', 'Two palms': 'palm' };
+const EXPECT: Record<string, Shape> = { 'Open palm': 'palm', Point: 'point', 'Two-finger point': 'twoPoint', V: 'v', Fist: 'fist', Pinch: 'pinch', 'Three fingers': 'three', L: 'l', 'Thumbs up': 'thumbUp', 'Thumbs down': 'thumbDown', 'Two palms': 'palm' };
 const LOCK_MS = 300; // the first frames are the hand still forming the shape
 
 describe("the user's recorded shapes", () => {

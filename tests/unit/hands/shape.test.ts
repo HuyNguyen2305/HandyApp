@@ -1,11 +1,11 @@
 import { shapeOf } from '../../../src/hands/shape';
 import type { Landmark } from '../../../src/hands/types';
-import { fist, hand, lShape, openPalm, pinch, point, thumbUp } from './synthetic';
+import { fist, hand, lShape, openPalm, pinch, point, thumbUp, twoFingers } from './synthetic';
 
 // The synthetic points stand in for both the image and the world landmarks: the rules use ratios and directions only.
 const read = (lm: Landmark[], name: string, score = 0.9) => shapeOf({ gesture: { name, score }, world: lm, landmarks: lm });
 const three = () => hand({ thumb: 'extended', fingers: { index: 'extended', middle: 'extended', ring: 'curled', pinky: 'curled' } });
-const v = () => hand({ thumb: 'curled', fingers: { index: 'extended', middle: 'extended', ring: 'curled', pinky: 'curled' } });
+const v = () => twoFingers(0.4);
 
 describe('shapeOf', () => {
   it("takes the trained model's shape when it is sure enough", () => {
@@ -34,6 +34,12 @@ describe('shapeOf', () => {
   });
   it('a V with the thumb tucked stays a V', () => {
     expect(read(v(), 'Victory')).toBe('v');
+  });
+  it('index and middle out and held together is the two-finger point, whatever the model says', () => {
+    expect(read(twoFingers(0), 'Victory')).toBe('twoPoint');
+    expect(read(twoFingers(0), 'Pointing_Up')).toBe('twoPoint');
+    expect(read(twoFingers(0), 'None', 0)).toBe('twoPoint');
+    expect(read(twoFingers(0.05), 'Victory')).toBe('twoPoint'); // a little apart: the tips under 1.6 times the knuckles' gap
   });
   it('thumb up with the index pointing sideways is an L, even when the model says thumbs up', () => {
     expect(read(lShape(), 'Thumb_Up')).toBe('l');

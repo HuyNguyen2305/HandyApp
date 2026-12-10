@@ -14,13 +14,15 @@ type Slot = {
   present: number; prevT: number; // when the hand was last in view; the previous frame's time
 };
 
-const MOVES: Partial<Record<Shape, (d: Dir) => GestureEvent>> = {
-  point: (d) => (d === 'left' || d === 'right' ? { type: 'page', dir: d === 'right' ? 1 : -1 } : { type: 'fullscreen', on: d === 'up' }),
-  v: (d) => (d === 'left' || d === 'right' ? { type: 'file', dir: d === 'right' ? 1 : -1 } : { type: 'sidebar', open: d === 'up' }),
+const sideways = (d: Dir) => d === 'left' || d === 'right';
+const MOVES: Partial<Record<Shape, (d: Dir) => GestureEvent | null>> = { // null: that way does nothing
+  point: (d) => (sideways(d) ? { type: 'page', dir: d === 'right' ? 1 : -1 } : { type: 'fullscreen', on: d === 'up' }),
+  twoPoint: (d) => (sideways(d) ? { type: 'file', dir: d === 'right' ? 1 : -1 } : null),
+  v: (d) => (sideways(d) ? null : { type: 'sidebar', open: d === 'up' }),
 };
 const CONTINUOUS = new Set<Shape>(['pinch', 'three', 'thumbUp', 'thumbDown', 'fist']);
 
-// One state machine for the whole set (vault/gestures.md, "New set"). Per hand: a shape held LOCK_S locks; a moving shape (point, V)
+// One state machine for the whole set (vault/gestures.md, "New set"). Per hand: a shape held LOCK_S locks; a moving shape (point, two-finger point, V)
 // then fires once when the wrist has moved MOVE_DIST along one axis; a held shape (pinch, three fingers, thumbs) runs while held; the L
 // fires once; a fist drags. After any of these the hand is spent until it rests: that rest is the wait between gestures. Two locked
 // open palms zoom with their distance.
@@ -53,7 +55,9 @@ export function createGestureEngine() {
           const dx = wrist.x - s.from.x, dy = wrist.y - s.from.y, ax = Math.abs(dx), ay = Math.abs(dy);
           const move = MOVES[shape];
           if (move) {
-            if (!s.running && Math.max(ax, ay) >= MOVE_DIST && Math.max(ax, ay) >= AXIS_RATIO * Math.min(ax, ay)) fire(move(ax >= ay ? (dx > 0 ? 'right' : 'left') : dy < 0 ? 'up' : 'down'));
+            const e = !s.running && Math.max(ax, ay) >= MOVE_DIST && Math.max(ax, ay) >= AXIS_RATIO * Math.min(ax, ay)
+              ? move(ax >= ay ? (dx > 0 ? 'right' : 'left') : dy < 0 ? 'up' : 'down') : null;
+            if (e) fire(e);
           } else if (shape === 'fist') {
             if (s.running) { if (wrist.x !== s.last.x || wrist.y !== s.last.y) events.push({ type: 'drag', dx: wrist.x - s.last.x, dy: wrist.y - s.last.y }); }
             else if (Math.hypot(dx, dy) >= DRAG_START) fire({ type: 'drag', dx, dy }); // the whole way from the lock, so nothing is lost

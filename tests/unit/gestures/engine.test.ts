@@ -19,11 +19,17 @@ describe('moving gestures: lock, then move once', () => {
     expect(play(engine(), moved('point', 0, -0.1), 1000)).toEqual([{ type: 'fullscreen', on: true }]);
     expect(play(engine(), moved('point', 0, 0.1), 1000)).toEqual([{ type: 'fullscreen', on: false }]);
   });
-  it('V moved left / right changes the file; up / down opens / closes the file bar', () => {
-    expect(play(engine(), moved('v', -0.1, 0), 1000)).toEqual([{ type: 'file', dir: -1 }]);
-    expect(play(engine(), moved('v', 0.1, 0), 1000)).toEqual([{ type: 'file', dir: 1 }]);
+  it('the two-finger point moved left / right changes the file; up / down does nothing', () => {
+    expect(play(engine(), moved('twoPoint', -0.1, 0), 1000)).toEqual([{ type: 'file', dir: -1 }]);
+    expect(play(engine(), moved('twoPoint', 0.1, 0), 1000)).toEqual([{ type: 'file', dir: 1 }]);
+    expect(play(engine(), moved('twoPoint', 0, -0.1), 1000)).toEqual([]);
+    expect(play(engine(), moved('twoPoint', 0, 0.1), 1000)).toEqual([]);
+  });
+  it('V moved up / down opens / closes the file bar; left / right does nothing', () => {
     expect(play(engine(), moved('v', 0, -0.1), 1000)).toEqual([{ type: 'sidebar', open: true }]);
     expect(play(engine(), moved('v', 0, 0.1), 1000)).toEqual([{ type: 'sidebar', open: false }]);
+    expect(play(engine(), moved('v', -0.1, 0), 1000)).toEqual([]);
+    expect(play(engine(), moved('v', 0.1, 0), 1000)).toEqual([]);
   });
   it('a shape held less than 0.3 s before the move does nothing: the move happened before the lock', () => {
     expect(play(engine(), moved('point', 0.1, 0, 100), 1000)).toEqual([]);
@@ -65,7 +71,7 @@ describe('rest between gestures', () => {
   it('each hand has its own rest: the left hand can act while the right is spent', () => {
     const ev = play(engine(), (ms) => [
       { side: 'right', shape: 'point', x: lerp(ms, 400, 600, 0.7, 0.8) },
-      { side: 'left', shape: ms < 1000 ? 'palm' : 'v', x: lerp(ms, 1400, 1600, 0.3, 0.2) },
+      { side: 'left', shape: ms < 1000 ? 'palm' : 'twoPoint', x: lerp(ms, 1400, 1600, 0.3, 0.2) },
     ], 2000);
     expect(ev).toEqual([{ type: 'page', dir: 1 }, { type: 'file', dir: -1 }]);
   });

@@ -35,6 +35,15 @@ export const fist = (at?: Parameters<typeof hand>[1]) => hand({ thumb: 'curled',
 export const point = (at?: Parameters<typeof hand>[1]) => hand({ thumb: 'curled', fingers: { ...all('curled'), index: 'extended' } }, at);
 export const pinch = (amount: number, at?: Parameters<typeof hand>[1]) => hand({ thumb: 'extended', fingers: { ...all('curled'), index: 'extended' }, pinch: amount }, at);
 
+// Index and middle out, the rest curled, thumb tucked. spread: how far each of the two tips leans away from the other, in palm
+// widths (0: the fingers held together, as in the two-finger point; 0.4: a V).
+export const twoFingers = (spread: number, at?: Parameters<typeof hand>[1]) => {
+  const { x = 0.5, y = 0.8, scale = 0.2 } = at ?? {};
+  const lm = hand({ thumb: 'curled', fingers: { ...all('curled'), index: 'extended', middle: 'extended' } }, { x: 0, y: 0, scale: 1 });
+  const lean = (i: number, dir: number) => dir * spread * (-1 - lm[i].y) / 1.1; // grows along the finger, so it stays straight
+  return lm.map((p, i) => ({ x: x + (p.x + ([6, 7, 8].includes(i) ? lean(i, -1) : [10, 11, 12].includes(i) ? lean(i, 1) : 0)) * scale, y: y + p.y * scale, z: 0 }));
+};
+
 // A closed hand with the thumb pointing straight up: the thumb knuckle stays, the tip is a palm width or more above it.
 const thumbTo = (tipY: number, midY: number, at?: Parameters<typeof hand>[1]) => {
   const lm = hand({ thumb: 'extended', fingers: all('curled') }, at);

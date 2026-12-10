@@ -4,7 +4,7 @@ import type { Pose } from './aim';
 
 // The hand shapes in the words of the gesture list (vault/gestures.md).
 export const SHAPE_NAME: Record<Shape, string> = {
-  palm: 'Open palm', fist: 'Fist', point: 'Point', v: 'V', thumbUp: 'Thumbs up', thumbDown: 'Thumbs down',
+  palm: 'Open palm', fist: 'Fist', point: 'Point', twoPoint: 'Two-finger point', v: 'V', thumbUp: 'Thumbs up', thumbDown: 'Thumbs down',
   pinch: 'Pinch', three: 'Three fingers', l: 'L', none: 'No shape',
 };
 

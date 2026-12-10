@@ -25,8 +25,8 @@ On the user's real hand the old set failed: a V read as pointing, the whole-hand
 | One open palm, or no hand in view | rest | Re-arms the hand |
 | Point (index up), move left / right | move | Previous / next page |
 | Point, move up / down | move | Full screen on / off |
-| V, move left / right | move | Previous / next file |
-| V, move up / down | move | Open / close the file bar |
+| Two-finger point (index and middle together), move left / right | move | Previous / next file (changed by the user the same day: V sideways was hard to use) |
+| V, move up / down | move | Open / close the file bar (sideways: nothing) |
 | Fist, move | drag | The file follows the hand (scrolls a long document); on a video, sideways moves through it |
 | Pinch (thumb and index tips touching), held | hold | Zoom out at a steady pace |
 | Three fingers out (thumb, index, middle apart), held | hold | Zoom in at a steady pace |
