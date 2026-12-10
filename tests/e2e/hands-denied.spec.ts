@@ -1,0 +1,10 @@
+import { test, expect } from '@playwright/test';
+
+test('without a usable camera, Settings says so plainly and the viewer still works', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.getByTestId('hand-debug')).toContainText(/denied|No camera|went wrong/i, { timeout: 20_000 });
+  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/sample.pdf');
+  await expect(page.getByTestId('footer')).toContainText('1 / 3');
+});
