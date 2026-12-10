@@ -59,10 +59,10 @@ it('pointing, then turning the hand into a thumbs up and lowering it, clicks onc
 
 // Found 2026-12-10: while an open hand closed, the fingers still read as open, the pinch recognizer took the hand and kept it,
 // so the fist could not pan, pause or leave full screen, and its "drag" scrubbed the file.
-it('closing an open hand into a fist is a fist: it leaves full screen and is never a drag', () => {
+it('closing an open hand into a fist is a fist: never a drag, and nothing to full screen (gesture 10 is dropped)', () => {
   const ev = chain(30, (t) => (t < 1000 ? openPalm() : fist()), 2000);
   expect(types(ev)).not.toContain('drag');
-  expect(ev).toContainEqual({ type: 'fullscreen', on: false });
+  expect(screens(ev)).toEqual([]);
 });
 
 it('grabbing (an open hand closing and moving straight away) pans, is never a drag and does not leave full screen', () => {
@@ -72,8 +72,8 @@ it('grabbing (an open hand closing and moving straight away) pans, is never a dr
   expect(types(ev)).toContain('pan');
 });
 
-// Review 2026-12-10: the 1 s pause after "full screen off" dropped the pans of a fist that then moved.
-it('a fist that closes, holds still (full screen off) and then moves pans straight away', () => {
+// Review 2026-12-10: the 1 s pause after a gesture dropped the pans of a fist that then moved.
+it('a fist that closes, holds still and then moves pans straight away', () => {
   const ev = chain(30, (t) => (t < 1000 ? openPalm() : fist({ x: 0.5 + 0.2 * Math.min(1, Math.max(0, (t - 1500) / 400)) })), 2500);
   expect(types(ev)).not.toContain('drag');
   expect(types(ev)).toContain('pan');
@@ -105,14 +105,6 @@ describe('the hand relaxing after a gesture is not read as the opposite gesture'
   it('fist to palm turns full screen on; closing the hand again later does not turn it off', () => {
     const ev = chain(30, (t) => (t < 500 ? fist() : t < 2000 ? openPalm() : fist()), 3200);
     expect(screens(ev)).toEqual(['toggle']);
-  });
-  it('palm to fist turns full screen off; opening the hand again later does not turn it on', () => {
-    const ev = chain(30, (t) => (t < 1000 ? openPalm() : t < 3000 ? fist() : openPalm()), 3600);
-    expect(screens(ev)).toEqual(['off']);
-  });
-  it('after full screen on, lowering the hand and then palm to fist turns it off', () => {
-    const ev = chain(30, (t) => (t < 500 ? fist() : t < 1000 ? openPalm() : t < 1500 ? null : t < 2200 ? openPalm() : fist()), 3200);
-    expect(screens(ev)).toEqual(['toggle', 'off']);
   });
 });
 

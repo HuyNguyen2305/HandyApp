@@ -110,10 +110,11 @@ describe('fist recognizer: full screen by changing hand', () => {
     expect(fs(ev)).toEqual(['toggle']);
   });
 
-  it('an open palm held 0.4 s, then a fist within 0.5 s, turns full screen off, once', () => {
+  // The user, 2026-12-10: gesture 10 (palm to fist leaves full screen) is dropped; fist to palm toggles both ways.
+  it('an open palm closing into a fist does nothing to full screen', () => {
     const a = setup();
     const ev = [...run(a.f, 0, 400, pose(openPalm), a.feed), ...run(a.f, 433, 3000, pose(fist), a.feed)];
-    expect(fs(ev)).toEqual([false]);
+    expect(fs(ev)).toEqual([]);
   });
 
   it('a palm that was never a fist, or a fist that was never a palm, does nothing', () => {
@@ -144,13 +145,6 @@ describe('fist recognizer: full screen by changing hand', () => {
     expect(fs(brief)).toEqual([]);
   });
 
-  // Changed 2026-12-10: closing straight after opening is the hand relaxing (the user's rule), so the hand leaves the camera in between.
-  it('toggling on and then off again works once the hand has left the camera in between', () => {
-    const a = setup();
-    const ev = [...run(a.f, 0, 400, pose(fist), a.feed), ...run(a.f, 433, 1000, pose(openPalm), a.feed), ...run(a.f, 1033, 1400, () => [], a.feed),
-      ...run(a.f, 1433, 2000, pose(openPalm), a.feed), ...run(a.f, 2033, 3000, pose(fist), a.feed)];
-    expect(fs(ev)).toEqual(['toggle', false]);
-  });
   it('closing the hand straight after it opened into full screen does not leave full screen', () => {
     const a = setup();
     const ev = [...run(a.f, 0, 400, pose(fist), a.feed), ...run(a.f, 433, 1000, pose(openPalm), a.feed), ...run(a.f, 1033, 2000, pose(fist), a.feed)];
