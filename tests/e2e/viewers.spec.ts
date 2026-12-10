@@ -51,3 +51,36 @@ test('pdf refits when the sidebar collapses and in full screen', async ({ page }
   await page.keyboard.press('f');
   await expect.poll(width).toBeGreaterThan(collapsed + 20);
 });
+
+test('code: highlights with Shiki, jumps between functions, is read-only', async ({ page }) => {
+  await open(page, 'sample.rs');
+  const footer = page.getByTestId('footer');
+  await expect(footer).toContainText('fn 1 / 4');
+  await expect(page.locator('[data-testid="viewer-host"] pre.shiki')).toBeVisible();
+  await expect(page.locator('[contenteditable]')).toHaveCount(0);
+  await page.keyboard.press('ArrowRight');
+  await expect(footer).toContainText('fn 2 / 4');
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+  await expect(footer).toContainText('fn 4 / 4');
+});
+
+test('text: pages by screen height', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 500 });
+  await open(page, 'sample.md');
+  const footer = page.getByTestId('footer');
+  await expect(footer).toContainText('1 / ');
+  const total = Number((await footer.innerText()).match(/1 \/ (\d+)/)![1]);
+  expect(total).toBeGreaterThan(2);
+  await page.keyboard.press('ArrowRight');
+  await expect(footer).toContainText(`2 / ${total}`);
+});
+
+test('epub: count equals the spine length and chapters change', async ({ page }) => {
+  await open(page, 'sample.epub');
+  const footer = page.getByTestId('footer');
+  await expect(footer).toContainText('1 / 2');
+  await expect(page.frameLocator('[data-testid="viewer-host"] iframe').locator('h1')).toHaveText('Chapter One');
+  await page.keyboard.press('ArrowRight');
+  await expect(footer).toContainText('2 / 2');
+  await expect(page.frameLocator('[data-testid="viewer-host"] iframe').locator('h1')).toHaveText('Chapter Two');
+});

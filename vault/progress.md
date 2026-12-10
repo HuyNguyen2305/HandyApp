@@ -32,7 +32,7 @@ Read this first in every session. It says which step we are on, what to do next 
 - [x] **Step 4: Viewer contract, registry; PDF, image, video and unsupported viewers.**
   - Files: `src/viewers/{contract,registry,pdf,image,video,unsupported}.ts`.
   - Done-test: in e2e, the PDF reports `1 / 3`, clamps at both ends and renders lazily. `fake.pdf` shows the unsupported card. The video label is `0:00 / 0:02`. `destroy()` revokes object URLs.
-- [ ] **Step 5: Code, markdown/text and EPUB viewers.**
+- [x] **Step 5: Code, markdown/text and EPUB viewers.**
   - Files: `src/viewers/{code,text,epub}.ts`.
   - Done-test: `sample.rs` is highlighted with Shiki, and `next()` jumps between functions with the label `fn 2 / N`. Nothing is `contenteditable`. Text pages by screen height. The EPUB count equals its spine length.
 - [ ] **Step 6: Video links.**
@@ -77,6 +77,7 @@ Read this first in every session. It says which step we are on, what to do next 
 
 ## Log
 
+- **2026-12-10 (Step 5):** code (Shiki, `fn n / N` jumps via keyword scan), text/markdown (paged by screen height, markdown shown as plain text), EPUB (jszip, sandboxed iframe, no book images/CSS) on `step-4-viewers`; fixtures sample.rs, sample.md, sample.epub added; lint, unit and 12 e2e tests pass. ponytail-review not yet run.
 - **2026-12-09 (review fixes):** fixed the 11 review findings on `step-4-viewers`: store sniffs unknown files (so `add` is async), PDF refits on resize/full screen, folder notice, per-mount viewer slot (fixes a switch race), lazy pdf.js, self-hosted fonts, keyboard is Left/Right only, untracked tsbuildinfo and obsidian workspace, dropped two unused deps and Welcome.md. 16 unit and 9 e2e tests pass.
 - **2026-12-09 (Step 4):** contract, registry, PDF (single-page render, pdfjs-dist), image, video, unsupported on `step-4-viewers`; lint, 13 unit and 6 e2e tests pass. Fixtures added: sample.png, sample.mp4, fake.pdf. Not covered by tests: object-URL revoke on destroy, zoom. The PDF chunk is over 500 kB; consider lazy `import()` of the pdf viewer.
 - **2026-12-09 (Step 3):** layout, keyboard, full screen on `step-3-layout`; lint, 10 unit and 2 e2e tests pass. Added `tests/fixtures/sample.pdf` (3 pages).
