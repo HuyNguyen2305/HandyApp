@@ -50,7 +50,7 @@ export function createHandModel() {
         const slot = smooth(slots[side], time, flat(h.landmarks));
         next[side] = slot;
         const landmarks = unflat(slot.x);
-        return { side, score: h.score, landmarks, size: palmWidth(landmarks) };
+        return { side, score: h.score, landmarks, size: palmWidth(landmarks), world: h.world, gesture: h.gesture };
       });
       slots = next; // a side that was absent loses its history, so a returning hand starts fresh
       return out;

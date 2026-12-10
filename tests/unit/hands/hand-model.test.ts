@@ -2,9 +2,19 @@ import { createHandModel, reachToMinSize } from '../../../src/hands/hand-model';
 import type { RawHand } from '../../../src/hands/types';
 import { openPalm } from './synthetic';
 
-const raw = (label: 'Left' | 'Right', x = 0.5, scale = 0.2): RawHand => ({ label, score: 0.9, landmarks: openPalm({ x, scale }) });
+const raw = (label: 'Left' | 'Right', x = 0.5, scale = 0.2, gesture = { name: 'Open_Palm', score: 0.9 }): RawHand =>
+  ({ label, score: 0.9, landmarks: openPalm({ x, scale }), world: openPalm({ x: 0, y: 0, scale: 0.09 }), gesture });
 
 describe('hand model', () => {
+  it("each hand keeps its own model label and world landmarks when two hands are sorted by position", () => {
+    const world = openPalm({ x: 0, y: 0, scale: 0.05 });
+    const camLeft = { ...raw('Left', 0.2, 0.2, { name: 'Victory', score: 0.8 }), world }; // the user's right hand in the mirrored view
+    const hands = createHandModel().update([camLeft, raw('Left', 0.8, 0.2, { name: 'Closed_Fist', score: 0.7 })], 0, 0);
+    const right = hands.find((h) => h.side === 'right')!, left = hands.find((h) => h.side === 'left')!;
+    expect(right.gesture).toEqual({ name: 'Victory', score: 0.8 });
+    expect(right.world).toEqual(world);
+    expect(left.gesture).toEqual({ name: 'Closed_Fist', score: 0.7 });
+  });
   it("MediaPipe's Left is the user's right hand in the mirrored view, and Right is the left", () => {
     expect(createHandModel().update([raw('Left')], 0, 0)[0].side).toBe('right');
     expect(createHandModel().update([raw('Right')], 0, 0)[0].side).toBe('left');

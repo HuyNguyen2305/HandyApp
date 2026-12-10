@@ -3,7 +3,7 @@ import type { Hand, Landmark } from '../../../src/hands/types';
 import { fist, openPalm, pinch, point } from './synthetic';
 
 const hand = (landmarks: Landmark[], side: 'left' | 'right' = 'right'): Hand => ({
-  side, score: 0.9, landmarks, size: Math.hypot(landmarks[5].x - landmarks[17].x, landmarks[5].y - landmarks[17].y),
+  side, score: 0.9, world: [], gesture: { name: 'None', score: 0 }, landmarks, size: Math.hypot(landmarks[5].x - landmarks[17].x, landmarks[5].y - landmarks[17].y),
 });
 const one = (lm: Landmark[], side: 'left' | 'right' = 'right') => createDescriber().describe([hand(lm, side)], 0).hands[0];
 

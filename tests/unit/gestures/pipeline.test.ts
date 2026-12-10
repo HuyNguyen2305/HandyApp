@@ -12,7 +12,7 @@ function chain(fps: number, pose: (t: number) => Landmark[] | Landmark[][] | nul
   const model = createHandModel(), describer = createDescriber(), engine = createGestureEngine(), out: GestureEvent[] = [];
   for (let t = 0; t <= until; t += 1000 / fps) {
     const p = pose(t), hands = !p ? [] : Array.isArray(p[0]) ? (p as Landmark[][]) : [p as Landmark[]];
-    const raw = hands.map((lm, i) => ({ label: (i ? 'Right' : 'Left') as 'Left' | 'Right', score: 0.9, landmarks: lm.map((q) => ({ ...q, x: 1 - q.x })) })); // unmirrored, as the camera sees it
+    const raw = hands.map((lm, i) => ({ label: (i ? 'Right' : 'Left') as 'Left' | 'Right', score: 0.9, world: [], gesture: { name: 'None', score: 0 }, landmarks: lm.map((q) => ({ ...q, x: 1 - q.x })) })); // unmirrored, as the camera sees it
     out.push(...engine.update(describer.describe(model.update(raw, t, 0), t)));
   }
   return out.filter((e) => e.type !== 'pointer' && e.type !== 'pointer-lost');
@@ -21,7 +21,7 @@ function chain(fps: number, pose: (t: number) => Landmark[] | Landmark[][] | nul
 function firstAt(fps: number, pose: (t: number) => Landmark[], type: GestureEvent['type'], until: number): number | null {
   const model = createHandModel(), describer = createDescriber(), engine = createGestureEngine();
   for (let t = 0; t <= until; t += 1000 / fps) {
-    const raw = [{ label: 'Left' as const, score: 0.9, landmarks: pose(t).map((q) => ({ ...q, x: 1 - q.x })) }];
+    const raw = [{ label: 'Left' as const, score: 0.9, world: [], gesture: { name: 'None', score: 0 }, landmarks: pose(t).map((q) => ({ ...q, x: 1 - q.x })) }];
     if (engine.update(describer.describe(model.update(raw, t, 0), t)).some((e) => e.type === type)) return t;
   }
   return null;
@@ -252,7 +252,7 @@ describe('zoom and the grip next to pointing, scrolling and the fist', () => {
     for (let t = 0; t <= 2000; t += 1000 / 30) {
       const k = 1 - 0.3 * Math.min(1, Math.max(0, (t - 1000) / 300)); // turns sideways from 1 s
       const lm = thumbIndex(1.2, { x: ramp(t, 200, 1800, 0.3, 0.7), y: 0.7 }).map((p, _, all) => ({ ...p, x: all[0].x + (p.x - all[0].x) * k }));
-      const ev = engine.update(describer.describe(model.update([{ label: 'Left', score: 0.9, landmarks: lm.map((q) => ({ ...q, x: 1 - q.x })) }], t, 0), t));
+      const ev = engine.update(describer.describe(model.update([{ label: 'Left', score: 0.9, world: [], gesture: { name: 'None', score: 0 }, landmarks: lm.map((q) => ({ ...q, x: 1 - q.x })) }], t, 0), t));
       pointers += ev.filter((e) => e.type === 'pointer').length; zooms += ev.filter((e) => e.type === 'zoom').length;
     }
     expect(zooms).toBe(0);
