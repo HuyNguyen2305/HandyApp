@@ -173,6 +173,12 @@ describe('review: real-time gestures do not misfire', () => {
     expect(types(ev)).toContain('pan');
     expect(screens(ev)).toEqual([]);
   });
+  // The user, 2026-12-10: opening a fist "works smoothly before". The review above made every fist that panned "letting go", and a fist
+  // raised into view pans on its way up, so the gesture stopped working. Only a fist that rested and then panned is letting go.
+  it.each([30, 15])('a fist raised into view, held still and opened toggles full screen (%i frames per second)', (fps) => {
+    const ev = chain(fps, (t) => (t < 900 ? fist({ y: ramp(t, 0, 300, 0.95, 0.6) }) : openPalm({ y: 0.6 })), 1800);
+    expect(screens(ev)).toEqual(['toggle']);
+  });
   it('a pinch drag survives a few frames where the bent finger reads as a fist', () => {
     const shape = (t: number) => (t > 1500 && t < 1600 ? fist({ x: ramp(t, 1200, 2000, 0.5, 0.7) }) : pinch(0, { x: ramp(t, 1200, 2000, 0.5, 0.7) }));
     const ev = chain(30, (t) => (t < 1000 ? point() : shape(t)), 2400);

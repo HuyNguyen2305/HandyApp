@@ -17,8 +17,9 @@ const isPalm = (f: Fingers) => f.index === 'extended' && f.middle === 'extended'
 const far = (a: Pt, b: Pt, d: number) => Math.hypot(a.x - b.x, a.y - b.y) > d;
 const copy = (p: Pt): Pt => ({ x: p.x, y: p.y });
 // A stretch of fist frames; a flicker shorter than POSE_RUN_GAP_S does not break it. spent: this fist already did something (played or
-// paused, panned), so opening it is the end of that, not gesture 9. A new fist starts fresh.
-type Run = { since: number; last: number; spent?: true };
+// paused, or rested and then panned), so opening it is the end of that, not gesture 9. rested: held still POSE_HOLD_S at some point;
+// a fist raised into view pans on its way up before it rests, and opening it is still gesture 9. A new fist starts fresh.
+type Run = { since: number; last: number; spent?: true; rested?: true };
 const extend = <R extends Run>(run: R | null, t: number): R | Run => (run && t - run.last <= POSE_RUN_GAP_S ? { ...run, last: t } : { since: t, last: t });
 const heldAndRecent = (run: Run | null, t: number) => run !== null && run.last - run.since >= POSE_HOLD_S && t - run.last <= POSE_CHANGE_S;
 
@@ -55,12 +56,13 @@ export function fistRecognizer(pair: PairState = { until: -Infinity }): Recogniz
         if (moved) { s.stillRef = copy(at); s.stillSince = t; s.pausable = true; if (!s.armed) { s.armed = true; s.ref = copy(at); } }
         fistRun[side] = { ...extend(fistRun[side] ?? null, t), still: t - s.stillSince };
         if (s.fired) fistRun[side]!.spent = true;
+        if (t - s.stillSince >= POSE_HOLD_S) fistRun[side]!.rested = true;
         // An open palm closing into a fist does nothing to full screen: gesture 10 is dropped (the user, 2026-12-10); 9 toggles both ways.
         // Measured from the last pan, so slow movement adds up and a trembling hand does not pan.
         if (s.armed && far(at, s.ref, FIST_MOVE)) {
           events.push({ type: 'pan', dx: at.x - s.ref.x, dy: at.y - s.ref.y });
           s.ref = copy(at);
-          fistRun[side]!.spent = true; // opening a fist that panned is letting go of the page, not gesture 9
+          if (fistRun[side]!.rested) fistRun[side]!.spent = true; // opening a fist that rested and then panned is letting go of the page, not gesture 9
         }
         if (!moved && s.pausable && !s.fired && t - s.stillSince >= FIST_HOLD_S) { s.fired = true; events.push({ type: 'playpause' }); }
       }
