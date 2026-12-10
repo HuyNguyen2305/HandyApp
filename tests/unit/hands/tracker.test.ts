@@ -119,6 +119,13 @@ describe('tracker', () => {
     }
     expect(tracker.stats().cameraFps).toBeCloseTo(7.5, 0);
   });
+  it('stats() follows the worker when detection moves from the GPU to the CPU', async () => {
+    const { tracker, workers, tick } = setup({ init: (w) => w.emit({ type: 'ready', delegate: 'GPU' }) });
+    await tracker.start(opts);
+    await tick();
+    workers[0].emit({ type: 'hands', time: 0, delegate: 'CPU', hands: [] });
+    expect(tracker.stats().delegate).toBe('CPU');
+  });
   // Review 2026-12-10: the camera count only ran between grabs, so a slow grab or a hidden tab read as a dark room.
   it('counts every camera frame while a slow grab is still pending', async () => {
     let clock = 0;

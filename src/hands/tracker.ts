@@ -88,6 +88,7 @@ export function createTracker(deps: TrackerDeps = realDeps): Tracker {
       const m = e.data;
       if (m.type === 'hands') {
         busy = false;
+        if (m.delegate) stats.delegate = m.delegate; // the worker may have moved to the CPU
         const now = deps.now();
         stats.detectMs = ease(stats.detectMs, now - m.time); // m.time is when the frame was sent
         if (lastReply) stats.fps = ease(stats.fps, 1000 / Math.max(1, now - lastReply));
