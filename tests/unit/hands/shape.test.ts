@@ -44,6 +44,11 @@ describe('shapeOf', () => {
   it('thumb up with the index pointing sideways is an L, even when the model says thumbs up', () => {
     expect(read(lShape(), 'Thumb_Up')).toBe('l');
   });
+  it('the L reads the same with the back of the hand to the camera (the image mirrored, the index pointing the other way)', () => {
+    const back = lShape().map((p) => ({ ...p, x: 1 - p.x, z: -p.z }));
+    expect(read(back, 'Thumb_Up')).toBe('l');
+    expect(read(back, 'None', 0)).toBe('l');
+  });
   it('a thumbs up (index curled) stays a thumbs up', () => {
     expect(read(thumbUp(), 'Thumb_Up')).toBe('thumbUp');
   });
