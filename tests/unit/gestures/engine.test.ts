@@ -5,7 +5,7 @@ import { frames } from './frames';
 
 describe('gesture engine', () => {
   it('returns the events a recognizer emits', () => {
-    const ev: GestureEvent = { type: 'confirm' };
+    const ev: GestureEvent = { type: 'confirm', hand: 'right' };
     const engine = createGestureEngine([{ update: () => ({ events: [ev], owns: [] }) }]);
     expect(engine.update(frames().at(0, []))).toEqual([ev]);
   });

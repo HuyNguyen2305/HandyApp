@@ -19,8 +19,9 @@ export type DispatchDeps = {
 export function createDispatcher({ handle, layer, fullscreen, toggleSidebar, selectFile }: DispatchDeps): (e: GestureEvent) => void {
   let pointing: { hand: Side; target: Element | null } | null = null;
   let before: Element | null = null; // the target one pointer event ago: the hand may have left it by the time a drag is recognised
-  let hover: { target: Element | null; since: number } | null = null;
-  let recent: { target: Element; at: number } | null = null; // what the hand last rested on, for a confirm that comes after it changed shape
+  // Per hand, so a second hand in view does not restart this one's dwell or make it forget its button.
+  const hover: Partial<Record<Side, { target: Element | null; since: number }>> = {};
+  const recent: Partial<Record<Side, { target: Element; at: number }>> = {}; // what each hand last rested on, for a confirm after it changed shape
   let scrub: { index: number; count: number } | null = null;
   const targetAt = (x: number, y: number) => document.elementFromPoint(x * innerWidth, y * innerHeight)?.closest(TARGET) ?? null;
 
@@ -31,13 +32,14 @@ export function createDispatcher({ handle, layer, fullscreen, toggleSidebar, sel
         const target = targetAt(e.x, e.y), now = performance.now();
         before = pointing?.target ?? null;
         pointing = { hand: e.hand, target };
-        if (!hover || hover.target !== target) hover = { target, since: now };
-        if (now - hover.since >= DWELL_MS) recent = target ? { target, at: now } : null; // resting on nothing forgets the last button
+        if (hover[e.hand]?.target !== target) hover[e.hand] = { target, since: now };
+        if (now - hover[e.hand]!.since >= DWELL_MS) { if (target) recent[e.hand] = { target, at: now }; else delete recent[e.hand]; } // resting on nothing forgets the last button
         layer({ x: e.x, y: e.y, hand: e.hand }, target?.getBoundingClientRect() ?? null);
         break;
       }
       case 'pointer-lost':
-        if (pointing?.hand === e.hand) { pointing = null; before = null; hover = null; layer(null, null); }
+        delete hover[e.hand];
+        if (pointing?.hand === e.hand) { pointing = null; before = null; layer(null, null); }
         break;
       // The user's list: left = previous file, right = next file; up and down scroll the way the hand moves.
       case 'swipe':
@@ -48,8 +50,10 @@ export function createDispatcher({ handle, layer, fullscreen, toggleSidebar, sel
       // Two fingers over the file bar (or any [data-gesture-scroll] list) scroll that list.
       case 'scroll': document.elementFromPoint(e.x * innerWidth, e.y * innerHeight)?.closest('[data-gesture-scroll]')?.scrollBy({ top: e.dy * innerHeight * SCROLL_GAIN }); break;
       case 'confirm': {
-        const t = recent && performance.now() - recent.at <= CONFIRM_MEMORY_MS && recent.target.isConnected ? recent.target : document.querySelector('dialog[open] [data-gesture-default]');
-        (t as HTMLElement | null)?.click();
+        // This hand's button (or, if the hand's side flipped, the newest of any hand's), unless a dialog has opened since: then its default.
+        const r = recent[e.hand] ?? Object.values(recent).sort((a, b) => b.at - a.at)[0], dialog = document.querySelector('dialog[open]');
+        const t = r && performance.now() - r.at <= CONFIRM_MEMORY_MS && r.target.isConnected && (!dialog || dialog.contains(r.target)) ? r.target : dialog?.querySelector('[data-gesture-default]');
+        (t as HTMLElement | null | undefined)?.click();
         break;
       }
       case 'sidebar': toggleSidebar(); break;

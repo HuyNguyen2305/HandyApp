@@ -19,7 +19,7 @@ export function thumbRecognizer(): Recognizer {
     update(frame) {
       const events: GestureEvent[] = [], owns: Side[] = [], t = frame.time / 1000;
       const end = (side: Side, s: Slot) => {
-        if (s.dir === 'up' && !s.fired && !s.held && s.maxMoved <= THUMB_MOVE && s.lastSeen - s.since < THUMB_TAP_S) events.push({ type: 'confirm' });
+        if (s.dir === 'up' && !s.fired && !s.held && s.maxMoved <= THUMB_MOVE && s.lastSeen - s.since < THUMB_TAP_S) events.push({ type: 'confirm', hand: side });
         delete slots[side];
       };
       for (const side of ['left', 'right'] as const) {

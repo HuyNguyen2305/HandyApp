@@ -28,6 +28,6 @@ test('swipes change the file; pointing highlights Next and choosing presses it',
   await send(page, { type: 'pointer', hand: 'right', ...at });
   await send(page, { type: 'pointer-lost', hand: 'right' }); // the hand turns into a thumbs up
   await expect(page.getByTestId('gesture-dot')).toHaveCount(0);
-  await send(page, { type: 'confirm' });
+  await send(page, { type: 'confirm', hand: 'right' });
   await expect(footer).toContainText('2 / 3');
 });

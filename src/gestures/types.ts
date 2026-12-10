@@ -13,7 +13,7 @@ export type GestureEvent =
   | { type: 'pan'; dx: number; dy: number }
   | { type: 'fullscreen'; on: boolean | 'toggle' } // toggle: fist to palm (gesture 9); true / false: not sent by any gesture today
   | { type: 'playpause' }
-  | { type: 'confirm' }
+  | { type: 'confirm'; hand: Side }
   | { type: 'volume'; delta: number }
   | { type: 'sidebar' };
 

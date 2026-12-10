@@ -10,7 +10,7 @@ it('names each recognised gesture the way the gesture list does, and says nothin
   expect(labelFor({ type: 'fullscreen', on: false })).toBe('Exit full screen');
   expect(labelFor({ type: 'fullscreen', on: 'toggle' })).toBe('Full screen on / off');
   expect(labelFor({ type: 'playpause' })).toBe('Play / pause');
-  expect(labelFor({ type: 'confirm' })).toBe('Click');
+  expect(labelFor({ type: 'confirm', hand: 'right' })).toBe('Click');
   expect(labelFor({ type: 'zoom', factor: 1.2 })).toBe('Zoom in');
   expect(labelFor({ type: 'volume', delta: -0.05 })).toBe('Volume down');
   expect(labelFor({ type: 'drag', hand: 'left', phase: 'start', dx: 0, dy: 0 })).toBe('Drag');

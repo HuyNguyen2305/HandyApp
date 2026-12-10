@@ -68,7 +68,7 @@ describe('dispatcher', () => {
   describe('confirm', () => {
     let now = 1000;
     beforeEach(() => { now = 1000; vi.spyOn(performance, 'now').mockImplementation(() => now); });
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => { vi.restoreAllMocks(); document.querySelectorAll('dialog').forEach((d) => d.remove()); });
 
     it('presses the button the hand rested on, even though pointing has since ended', () => {
       const { dispatch, button, under } = setup();
@@ -79,7 +79,7 @@ describe('dispatcher', () => {
       now += 400;
       dispatch(pointer());
       dispatch({ type: 'pointer-lost', hand: 'right' });
-      dispatch({ type: 'confirm' });
+      dispatch({ type: 'confirm', hand: 'right' });
       expect(click).toHaveBeenCalledTimes(1);
     });
 
@@ -96,7 +96,7 @@ describe('dispatcher', () => {
       now += 400;
       dispatch(pointer(0.9, 0.5));
       dispatch({ type: 'pointer-lost', hand: 'right' });
-      dispatch({ type: 'confirm' });
+      dispatch({ type: 'confirm', hand: 'right' });
       expect(click).not.toHaveBeenCalled();
     });
 
@@ -110,7 +110,7 @@ describe('dispatcher', () => {
       under(plain);
       dispatch(pointer(0.9, 0.5));
       dispatch({ type: 'pointer-lost', hand: 'right' });
-      dispatch({ type: 'confirm' });
+      dispatch({ type: 'confirm', hand: 'right' });
       expect(click).not.toHaveBeenCalled();
     });
 
@@ -125,8 +125,54 @@ describe('dispatcher', () => {
       dispatch(pointer());
       dispatch({ type: 'pointer-lost', hand: 'right' });
       now += 1600;
-      dispatch({ type: 'confirm' });
+      dispatch({ type: 'confirm', hand: 'right' });
       expect(click).not.toHaveBeenCalled();
+    });
+
+    // Review, 2026-12-10: the other hand in view pointing elsewhere must not stop this hand's dwell, nor make it forget its button.
+    it('with two hands in view, a thumbs up presses what its own hand rested on', () => {
+      const { dispatch, button, plain, under } = setup();
+      const click = vi.fn();
+      button.addEventListener('click', click);
+      for (let i = 0; i < 12; i++) {
+        under(button);
+        dispatch({ type: 'pointer', hand: 'left', x: 0.5, y: 0.5 });
+        under(plain);
+        dispatch(pointer(0.9, 0.5));
+        now += 33;
+      }
+      dispatch({ type: 'pointer-lost', hand: 'left' });
+      dispatch({ type: 'confirm', hand: 'left' });
+      expect(click).toHaveBeenCalledTimes(1);
+    });
+
+    const restOn = (dispatch: (e: GestureEvent) => void) => { dispatch(pointer()); now += 400; dispatch(pointer()); dispatch({ type: 'pointer-lost', hand: 'right' }); };
+    it('a second thumbs up presses the same button again', () => {
+      const { dispatch, button, under } = setup();
+      const click = vi.fn();
+      button.addEventListener('click', click);
+      under(button);
+      restOn(dispatch);
+      dispatch({ type: 'confirm', hand: 'right' });
+      dispatch({ type: 'confirm', hand: 'right' });
+      expect(click).toHaveBeenCalledTimes(2);
+    });
+
+    it('a second thumbs up after the first opened a dialog presses the dialog\'s default, not the first button again', () => {
+      const { dispatch, button, under } = setup();
+      const dlg = document.createElement('dialog'), done = document.createElement('button');
+      done.setAttribute('data-gesture-default', '');
+      dlg.append(done);
+      const click = vi.fn(() => { document.body.append(dlg); dlg.setAttribute('open', ''); }), clickDone = vi.fn();
+      button.addEventListener('click', click);
+      done.addEventListener('click', clickDone);
+      under(button);
+      restOn(dispatch);
+      dispatch({ type: 'confirm', hand: 'right' });
+      dispatch({ type: 'confirm', hand: 'right' });
+      expect(click).toHaveBeenCalledTimes(1);
+      expect(clickDone).toHaveBeenCalledTimes(1);
+      dlg.remove();
     });
 
     it('with a dialog open and nothing pointed at, presses the dialog\'s default button, not just any primary one', () => {
@@ -141,7 +187,7 @@ describe('dispatcher', () => {
       const clickMode = vi.fn(), clickDone = vi.fn();
       mode.addEventListener('click', clickMode);
       done.addEventListener('click', clickDone);
-      dispatch({ type: 'confirm' });
+      dispatch({ type: 'confirm', hand: 'right' });
       expect(clickDone).toHaveBeenCalledTimes(1);
       expect(clickMode).not.toHaveBeenCalled();
       dlg.remove();
