@@ -187,6 +187,13 @@ describe('review: real-time gestures do not misfire', () => {
     const ev = chain(fps, (t) => (t < 900 ? fist({ y: ramp(t, 0, 300, 0.95, 0.6) }) : openPalm({ y: 0.6 })), 1800);
     expect(screens(ev)).toEqual(['toggle']);
   });
+  // A real fist is never quite still: it settles a little after the raise, and the wrist shifts while the hand opens.
+  it('a raised fist that drifts a little while held, then opens with the wrist shifting, still toggles full screen', () => {
+    const drift = chain(30, (t) => (t < 1300 ? fist({ x: ramp(t, 400, 1300, 0.5, 0.518), y: ramp(t, 0, 300, 0.95, 0.6) }) : openPalm({ x: 0.518, y: 0.6 })), 2200);
+    expect(screens(drift)).toEqual(['toggle']);
+    const shift = chain(30, (t) => (t < 900 ? fist({ y: ramp(t, 0, 300, 0.95, 0.6) }) : t < 1050 ? lerp(fist({ y: 0.6 }), openPalm({ x: 0.512, y: 0.6 }), (t - 900) / 150) : openPalm({ x: 0.512, y: 0.6 })), 1800);
+    expect(screens(shift)).toEqual(['toggle']);
+  });
   it('a pinch drag survives a few frames where the bent finger reads as a fist', () => {
     const shape = (t: number) => (t > 1500 && t < 1600 ? fist({ x: ramp(t, 1200, 2000, 0.5, 0.7) }) : pinch(0, { x: ramp(t, 1200, 2000, 0.5, 0.7) }));
     const ev = chain(30, (t) => (t < 1000 ? point() : shape(t)), 2400);
