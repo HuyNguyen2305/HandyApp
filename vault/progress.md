@@ -2,10 +2,12 @@
 
 Read this first in every session. It says which step we are on, what to do next and what comes after. The full detail of each step (files, interfaces, test cases) is in `docs/superpowers/plans/2026-12-09-hand-remote-app-plan.md` under "Task N". For rules see [[CLAUDE]], and for business logic see [[memory]].
 
-## ▶ Current step: Step 5, code, markdown/text and EPUB viewers
+## ▶ Current step: Phase 2 plan (hand gestures)
 
-- Step 4 is built on branch `step-4-viewers` (on top of `step-3-layout`, not merged). The stub handle is gone: `ViewerHost` mounts `viewerFor(kind)` and falls back to `unsupported` if mounting throws.
-- A new kind is one `src/viewers/<kind>.ts` plus a line in `registry.ts`.
+- Phase 1 (Steps 1-7, reviews and audit) is merged into `main` (PR #5, 2026-12-10).
+- Next: write the Phase 2 plan with `superpowers:brainstorming`, then `superpowers:writing-plans`, before any gesture code. Each Phase 2 part drives the existing `ViewerHandle`.
+- A new file kind is one `src/viewers/<kind>.ts` plus a line in `registry.ts`.
+- Open: connect Cloudflare Pages (optional; useful for testing the camera over `https` on another device).
 
 ## How to work a step
 
