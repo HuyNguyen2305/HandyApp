@@ -16,11 +16,13 @@ export const SWIPE_COOLDOWN_S = 0.6; // after a swipe, a swipe any other way thi
 export const SCROLL_GAIN = 2; // list distance per fingertip distance, in screen heights
 export const SCROLL_DEADBAND = 0.002; // distance from the last scroll before a new one, ignores jitter
 
-// Zoom: index and middle spreading (one hand), or both fists moving apart.
+// Zoom: thumb and index spreading (one hand), or both fists moving apart.
 export const ZOOM_DEADBAND = 0.03; // two fists: change of the wrist distance, as a ratio of the last zoom, before a new zoom
 export const ZOOM_STEP = 0.25; // thumb and index: change of the tip distance, in palm lengths, that starts or keeps a zoom; wobble, and an L-shaped hand turning (0.14), are smaller
 export const ZOOM_FOLLOW = 0.03; // once zooming, the zoom follows every change of this much (palm lengths): small, smooth steps above tremble
-export const ZOOM_START_S = 0.06; // a zoom starts only after the distance has moved one way this long (3 frames): a hand changing shape is quicker
+export const ZOOM_START_S = 0.06; // a zoom starts only after the distance has moved one way this long (3 frames): pointing turning into a thumbs up is quicker
+export const STILL_BAND = 0.005; // thumb and index: a change of the tip distance below this (palm lengths, one frame) is holding still
+export const LET_GO_S = 0.5; // after a pinch lets go, the fingers opening this soon are letting go, not a zoom in, until they pause
 export const ZOOM_MAX_STEP = 1.15; // one zoom event scales by at most this (or its inverse); a bigger move carries over to the next frames, so it stays smooth
 export const ZOOM_HOLD_S = 0.4; // after a zoom the hand stays claimed this long, so a pause does not turn into a scroll
 

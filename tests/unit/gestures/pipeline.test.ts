@@ -210,6 +210,15 @@ describe('thumb and index zoom next to pointing, dragging and scrolling', () => 
     const at = firstAt(30, (t) => (t < 1300 ? thumbIndex(ramp(t, 1000, 1200, 1.2, 0.05)) : thumbIndex(0.05, { x: ramp(t, 1300, 1700, 0.5, 0.7) })), 'drag', 2000);
     expect(at).not.toBeNull();
     expect(at! - 1300).toBeLessThanOrEqual(100);
+    // closing onto the index is a zoom out until the tips touch (the known cost); keep it from growing
+    const ev = chain(30, (t) => (t < 1300 ? thumbIndex(ramp(t, 1000, 1200, 1.2, 0.05)) : thumbIndex(0.05, { x: ramp(t, 1300, 1700, 0.5, 0.7) })), 2000);
+    expect(ev.reduce((p, e) => (e.type === 'zoom' ? p * e.factor : p), 1)).toBeGreaterThanOrEqual(0.6);
+  });
+  it.each([0.55, 0.65, 0.75])('letting go of a drag in two moves (open to %s palm lengths, stop, open fully) is not a zoom in', (mid) => {
+    const ev = chain(30, (t) => (t < 1000 ? thumbIndex(0.05, { x: ramp(t, 400, 900, 0.5, 0.7) })
+      : t < 1400 ? thumbIndex(ramp(t, 1000, 1100, 0.05, mid), { x: 0.7 }) : thumbIndex(ramp(t, 1400, 1600, mid, 1.4), { x: 0.7 })), 2600);
+    expect(types(ev)).toContain('drag');
+    expect(zooms(ev)).toEqual([]);
   });
   it('letting go after a pinch drag (the fingers opening) is not a zoom in', () => {
     const ev = chain(30, (t) => (t < 1000 ? thumbIndex(0.05, { x: ramp(t, 400, 900, 0.5, 0.7) }) : thumbIndex(ramp(t, 1000, 1200, 0.05, 1.4), { x: 0.7 })), 2200);

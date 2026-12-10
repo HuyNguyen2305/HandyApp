@@ -1,4 +1,4 @@
-import { PINCH_ON, POSE_CHANGE_S, ZOOM_DEADBAND, ZOOM_FOLLOW, ZOOM_HOLD_S, ZOOM_MAX_STEP, ZOOM_START_S, ZOOM_STEP } from './thresholds';
+import { LET_GO_S, PINCH_OFF, PINCH_ON, POSE_CHANGE_S, STILL_BAND, ZOOM_DEADBAND, ZOOM_FOLLOW, ZOOM_HOLD_S, ZOOM_MAX_STEP, ZOOM_START_S, ZOOM_STEP } from './thresholds';
 import type { GestureEvent, Recognizer, Side } from './types';
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -9,22 +9,24 @@ const bounded = (factor: number) => Math.min(ZOOM_MAX_STEP, Math.max(1 / ZOOM_MA
 // (the user, 2026-12-10; the V shape only scrolls). Measured in palm lengths (wrist to middle knuckle), which, unlike the palm width,
 // does not shrink when the hand turns sideways. The zoom follows the distance in small steps both ways, but only while it keeps really
 // moving (ZOOM_STEP within ZOOM_HOLD_S): wobble and an L-shaped hand that points do not zoom. It starts only after the distance has
-// moved one way for ZOOM_START_S, so a hand changing shape (pointing to thumbs up, closing into a pinch) is not a zoom. Tips touching
-// is a pinch: the hand goes to the drag at once, and the fingers opening after it are letting go, not a zoom, until they pause.
+// moved one way for ZOOM_START_S, so a hand changing shape (pointing to thumbs up) is not a zoom. Tips touching is a pinch: the hand
+// is the drag's until the tips part past PINCH_OFF (the drag's own limits), and the fingers opening after it are letting go, not a
+// zoom, until they pause.
 const zoomShape = (f: Record<string, string>) => f.index === 'extended' && f.middle === 'curled' && f.ring === 'curled' && f.pinky === 'curled';
 export function spreadRecognizer(): Recognizer {
   const slots: Partial<Record<Side, { ref: number; anchor: number; moved: number; last: number; dir: number; dirSince: number; letGo: boolean }>> = {};
-  const touched: Partial<Record<Side, number>> = {}; // when thumb and index last touched
+  const down: Partial<Record<Side, boolean>> = {}, released: Partial<Record<Side, number>> = {}; // pinched, and when it last let go
   return {
     update(frame) {
       const events: GestureEvent[] = [], owns: Side[] = [], t = frame.time / 1000;
       for (const side of ['left', 'right'] as const) {
         const h = frame.hands.find((x) => x.side === side);
-        if (h && h.pinch < PINCH_ON) touched[side] = t;
-        if (!h || !zoomShape(h.fingers) || h.pinch < PINCH_ON) { delete slots[side]; continue; }
+        if (h && h.pinch < PINCH_ON) down[side] = true;
+        else if (h && down[side] && h.pinch >= PINCH_OFF) { down[side] = false; released[side] = t; }
+        if (!h || !zoomShape(h.fingers) || down[side]) { delete slots[side]; continue; }
         const lm = h.landmarks, gap = dist(lm[4], lm[8]) / Math.max(dist(lm[0], lm[9]), 1e-3);
-        const s = slots[side] ??= { ref: gap, anchor: gap, moved: -Infinity, last: gap, dir: 0, dirSince: t, letGo: t - (touched[side] ?? -Infinity) < 0.5 };
-        const dir = Math.abs(gap - s.last) < 0.005 ? 0 : Math.sign(gap - s.last); // 0: still
+        const s = slots[side] ??= { ref: gap, anchor: gap, moved: -Infinity, last: gap, dir: 0, dirSince: t, letGo: t - (released[side] ?? -Infinity) < LET_GO_S };
+        const dir = Math.abs(gap - s.last) < STILL_BAND ? 0 : Math.sign(gap - s.last); // 0: still
         if (dir !== s.dir) { s.dir = dir; s.dirSince = t; }
         s.last = gap;
         if (s.letGo) { // just after a pinch: follow the opening fingers silently until they pause

@@ -11,7 +11,7 @@ export type GestureEvent =
   | { type: 'scroll'; hand: Side; dy: number; x: number; y: number } // x, y: between the two fingertips
   | { type: 'zoom'; factor: number }
   | { type: 'pan'; dx: number; dy: number }
-  | { type: 'fullscreen'; on: boolean | 'toggle' } // toggle: fist to palm (gesture 9); off: palm to fist (gesture 10)
+  | { type: 'fullscreen'; on: boolean | 'toggle' } // toggle: fist to palm (gesture 9); true / false: not sent by any gesture today
   | { type: 'playpause' }
   | { type: 'confirm' }
   | { type: 'volume'; delta: number }
