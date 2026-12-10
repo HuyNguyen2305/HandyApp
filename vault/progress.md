@@ -16,7 +16,7 @@ Read this first in every session. It says which step we are on, what to do next 
 3. Implement the smallest thing that passes (`ponytail`). For any UI, also use `impeccable` and `ui-ux-pro-max`.
 4. Run `npm run lint`, `npm test` and `npx playwright test`. All must pass.
 5. Run `ponytail-review` on the diff and `ponytail-audit` for dead code and dead files, and fix what they find.
-6. Commit on `phase-1` with the step's commit message.
+6. Commit on the current step branch with the step's commit message. Open a pull request into `main` (one branch per push; see the memory note about criss-cross merges).
 7. Update this file: tick the step, move **Current step** to the next one, and add a dated log line. Put new rules or decisions in `memory.md`.
 
 ## Phase 1: app without gestures (mouse and keyboard). Do the steps in order.
@@ -46,7 +46,7 @@ Read this first in every session. It says which step we are on, what to do next 
 - [ ] **Phase 1 wrap-up.**
   - A full `ponytail-audit`.
   - Connect Cloudflare Pages (build `npm run build`, output `dist`).
-  - Merge `phase-1` into `main`.
+  - Merge the work into `main` through one pull request from the current step branch. `origin/main` has the merge commit of PR #4, so merge `origin/main` into the branch first. `phase-1` is stale and is not used.
 
 ## Learnings (read before Steps 3–4)
 
@@ -79,6 +79,7 @@ Read this first in every session. It says which step we are on, what to do next 
 
 ## Log
 
+- **2026-12-10 (`ponytail-audit`):** all 9 findings fixed. PDF and image zoom work (children centre with `margin:auto`; the PDF canvas has no size cap; the image is resized, not transformed); text and code read at most 5 MB; Shiki loads only the grammars `kinds.ts` can send (dist 13 MB to 6 MB, 328 to 54 files); the Content-Security-Policy lives in `vite.config.ts` (served by preview, emitted as `dist/_headers`, e2e runs under it); e2e builds with `--mode e2e`, which exposes `window.__handle`; dropped `@types/vimeo__player` and `--passWithNoTests`; README written; YouTube polling notifies only on change (no test). 38 unit and 30 e2e tests pass.
 - **2026-12-10 (`/code-review` of Steps 5-7):** 10 findings, 9 fixed. Text viewer reaches a short last page; `t=1m30s` start times; YouTube players are destroyed on embed errors and other errors fall back to the unsupported card; EPUB only moves when the chapter reads, with guards for `%` names and missing manifest ids; camera ids hidden until permission; export revokes its URL late; a slow profile load no longer overrides an earlier change (no test). Not changed: the `code.ts` fallback chain and regex limits (documented shortcut). 38 unit and 27 e2e tests pass.
 - **2026-12-10 (review of Steps 5-7):** `ponytail-review` found 12 issues; all fixed with tests first. EPUB: CSP blocks network, `../` hrefs resolve, stale chapter reads dropped. Code viewer: follows hand scrolling, plain text above 1 MB, top-level arrow functions count. Video links: YouTube start-up timeout (10 s), Vimeo player destroyed on failure. Settings button in the sidebar; keys ignored inside dialogs; the profile DB connection closes after each use. 32 unit and 24 e2e tests pass. `/code-review` not yet run.
 - **2026-12-10 (Step 7):** `settings/profile.ts` (idb, validated import) and `SettingsPanel` (view toggle, camera list loaded when the panel opens, export/import). App loads the profile at start and saves `sidebarOpen` and `view` changes. Settings opens only from the start screen. `view` is stored but changes nothing yet. 31 unit and 16 e2e tests pass.
