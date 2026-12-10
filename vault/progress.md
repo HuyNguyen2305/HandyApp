@@ -2,12 +2,14 @@
 
 Read this first in every session. It says which step we are on, what to do next and what comes after. The full detail of each step (files, interfaces, test cases) is in `docs/superpowers/plans/2026-12-09-hand-remote-app-plan.md` under "Task N". For rules see [[CLAUDE]], and for business logic see [[memory]].
 
-## ▶ Current step: Phase 2 plan (hand gestures)
+## ▶ Current step: Phase 2, steps 1-3 built (hand tracking foundation); waiting for real hand clips and your gesture list
 
-- Phase 1 (Steps 1-7, reviews and audit) is merged into `main` (PR #5, 2026-12-10).
-- Next: write the Phase 2 plan with `superpowers:brainstorming`, then `superpowers:writing-plans`, before any gesture code. Each Phase 2 part drives the existing `ViewerHandle`.
-- A new file kind is one `src/viewers/<kind>.ts` plus a line in `registry.ts`.
-- Open: connect Cloudflare Pages (optional; useful for testing the camera over `https` on another device).
+- Built on branch `phase-2-plan` (not merged): `src/hands/` (worker, tracker, hand model, describer), the debug view in Settings, and a per-mode `reach` setting. Plan: `docs/superpowers/plans/2026-12-10-hand-tracking-foundation-plan.md`. Design: `docs/superpowers/specs/2026-12-10-hand-tracking-foundation-design.md`.
+- Checked by hand in Chrome with the real webcam: the camera starts when Settings opens, stops when it closes, and the view shows the preview and "No hands". Hands found by the worker earlier (21 landmarks, Left/Right).
+- **Still to do for the foundation:** record the clips `tests/fixtures/hands/open-right-hand.mjpeg` and `two-hands-spreading.mjpeg` (the `hand-open` and `hands-two` e2e projects switch on when they exist), and replay fixtures from "Copy frame JSON" for fist, point and pinch. Tune finger thresholds and smoothing on them.
+- **Phase 2 step 4 (yours):** list the gestures you want as app functions. Step 5 then connects them (adds `pan`/scroll to `ViewerHandle`).
+- Review rule: Phase 2 steps 1-3 are reviewed (ponytail-review rule + `/code-review`). Deferred minors are listed in the log below.
+- Open: connect Cloudflare Pages (optional).
 
 ## How to work a step
 
@@ -81,6 +83,7 @@ Read this first in every session. It says which step we are on, what to do next 
 
 ## Log
 
+- **2026-12-10 (Phase 2 foundation):** worker (classic iife, built by `scripts/copy-mediapipe.mjs`), tracker with injectable deps, hand model (mirror fix, two-hand sides by position, single-hand side kept through label flicker, one-euro smoothing), describer (fingers, pinch, velocity, two-hand distance), `reach` per mode, debug view. Review fixed: start-after-stop, unguarded `play()`, label flicker. Deferred minors: worker silent frame drop can freeze `busy`; stale frame stays copyable after errors; playwright `testIgnore` regex matches absolute paths; 5 MB text cap is slow (2-13 s). 73 unit and 34 e2e tests pass.
 - **2026-12-10 (`ponytail-audit`):** all 9 findings fixed. PDF and image zoom work (children centre with `margin:auto`; the PDF canvas has no size cap; the image is resized, not transformed); text and code read at most 5 MB; Shiki loads only the grammars `kinds.ts` can send (dist 13 MB to 6 MB, 328 to 54 files); the Content-Security-Policy lives in `vite.config.ts` (served by preview, emitted as `dist/_headers`, e2e runs under it); e2e builds with `--mode e2e`, which exposes `window.__handle`; dropped `@types/vimeo__player` and `--passWithNoTests`; README written; YouTube polling notifies only on change (no test). 38 unit and 30 e2e tests pass.
 - **2026-12-10 (`/code-review` of Steps 5-7):** 10 findings, 9 fixed. Text viewer reaches a short last page; `t=1m30s` start times; YouTube players are destroyed on embed errors and other errors fall back to the unsupported card; EPUB only moves when the chapter reads, with guards for `%` names and missing manifest ids; camera ids hidden until permission; export revokes its URL late; a slow profile load no longer overrides an earlier change (no test). Not changed: the `code.ts` fallback chain and regex limits (documented shortcut). 38 unit and 27 e2e tests pass.
 - **2026-12-10 (review of Steps 5-7):** `ponytail-review` found 12 issues; all fixed with tests first. EPUB: CSP blocks network, `../` hrefs resolve, stale chapter reads dropped. Code viewer: follows hand scrolling, plain text above 1 MB, top-level arrow functions count. Video links: YouTube start-up timeout (10 s), Vimeo player destroyed on failure. Settings button in the sidebar; keys ignored inside dialogs; the profile DB connection closes after each use. 32 unit and 24 e2e tests pass. `/code-review` not yet run.

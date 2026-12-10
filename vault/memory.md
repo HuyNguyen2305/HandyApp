@@ -107,3 +107,11 @@ Key types:
 - MediaPipe `HandLandmarker` runs in a Web Worker in Chrome, but **only as a classic (iife) worker**. As a Vite module worker in dev it fails: Vite appends `?import` to the WASM loader URL and the fetch fails. Plan: bundle the worker into `public/mediapipe/hand-worker.js` as an iife (by `scripts/copy-mediapipe.mjs`) and start it with `new Worker('/mediapipe/hand-worker.js')`, in dev and production alike.
 - The model file is `public/mediapipe/hand_landmarker.task` (7.8 MB, committed). The WASM files are copied from `node_modules` into `public/mediapipe/wasm/` (git-ignored) by `predev`, `prebuild` and the e2e server command.
 - With a real webcam it returned 21 landmarks per hand and `Left`/`Right` labels. **With two hands in view it sometimes labelled both `Left`.** The label of each hand is independent, so with two hands the side must be decided from their positions (the hand further left in the mirrored view is the left hand), and the label is only trusted for a single hand.
+
+## Hand tracking foundation (built 2026-12-10)
+
+- **Pipeline:** camera frame (480 px wide `ImageBitmap`, one in flight) -> classic worker running MediaPipe `HandLandmarker` (2 hands) -> `hand-model` (flip x to the user's mirrored view, drop hands whose palm width is under `reachToMinSize(reach)`, side by label for one hand or by position for two, one-euro smoothing minCutoff 1.0 / beta 0.05) -> `describe` (finger extended/curled with a two-frame debounce, pinch = thumb-index distance / (1.5 x palm width), wrist velocity in frame widths per second, wrist distance for two hands) -> `HandFrame`.
+- **Reach:** `Profile.reach` is 0..1 per mode, `minSize = 0.25 - 0.23 x reach`. Defaults desktop 0.75 (about 0.078), projector 0.9 (about 0.043). Old profiles without it load with the defaults.
+- **Camera lifecycle:** opening Settings starts the camera, closing it stops every track. `start()` after `stop()` begins a fresh run; the hidden tab sends no frames.
+- **Test hook:** e2e builds use `--mode e2e` and expose `window.__handle`. Hand tests need Chrome's fake camera flags (see `playwright.config.ts`); clip tests run only when the `.mjpeg` files exist.
+- Thresholds are plain geometry and untuned on real hands; retune on recorded frames.
