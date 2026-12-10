@@ -167,3 +167,10 @@ Key types:
 - **Zoom mapping:** e^(ZOOM_GAIN 0.7 x distance change in palm lengths); a ratio of distances jumped about 10x from touching tips. While index and middle are both curled (a fist, a thumbs up forming, bunched tips) it follows silently. A new zoom counts from the last turning point; before, wobble after a zoom could keep it going.
 - **Fist:** `rested` (held still POSE_HOLD_S); only a fist that rested and then moved past FIST_STILL_RADIUS (0.03) is letting go when it opens. Counting every 0.01 pan as letting go lost the toggle to a real fist's drift (test).
 - **Browser limit:** real full screen needs a click or key press, so a gesture makes the app fill the window; F11 makes the window the whole screen.
+
+## Seventh round (2026-12-10): zoom one way per shape; the three-finger grip drags
+
+- **User decisions (AskUserQuestion):** three fingers opening zoom in, closing them does nothing; thumb and index closing zoom out; only a three-finger grip drags (the two-finger pinch no longer does). The V keeps scrolling the file bar.
+- **Shapes** (`grip.ts`, shared by the zoom, the drag and the overlay): three tips = thumb and index under PINCH_ON with the middle tip at most BLOOM_TOUCH farther from the thumb; grip = three tips with the index and middle tips out past their knuckles (a fist folds them into the palm). Unproven on a real hand.
+- **One way per shape** (`spread.ts`): the other way quietly moves the reference, so each stroke zooms from its own start; switching shape resets. A grip counts as dragged by the drag's own rule (wrist moved DRAG_START from where it closed, until thumb and index part past PINCH_OFF); opening it after is letting go until the fingers pause.
+- **Curling is not a zoom out:** pointing turning into a thumbs up over 0.2-0.3 s, or into a fist, closed thumb and index by about 1 palm length while the index still read as extended. Now the index tip pulling in toward the wrist by more than CURL_SHARE (0.4) of the closing is curling; a zoom out with the index bending 0.3 palm lengths still zooms (test, and it fails at 0.1).
