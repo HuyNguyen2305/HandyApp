@@ -150,9 +150,9 @@ describe('tracker', () => {
     await tracker.start(opts);
     await tick(); await tick();
     expect(frames(workers[0])).toBe(1); // the second tick waits for the reply
-    workers[0].emit({ type: 'hands', time: 0, hands: [{ label: 'Left', score: 0.9, landmarks: openPalm() }] });
+    workers[0].emit({ type: 'hands', time: 0, hands: [{ label: 'Left', score: 0.9, landmarks: openPalm(), world: openPalm(), gesture: { name: 'Open_Palm', score: 0.9 } }] });
     expect(got).toHaveLength(1);
-    expect((got[0] as { hands: unknown[] }).hands).toHaveLength(1);
+    expect((got[0] as { hands: { shape: string }[] }).hands.map((h) => h.shape)).toEqual(['palm']); // the shape is read on the way
     await tick();
     expect(frames(workers[0])).toBe(2);
   });

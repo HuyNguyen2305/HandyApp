@@ -108,6 +108,7 @@ export const videoLink: Viewer = {
       next: () => seek(player.time() + 10),
       prev: () => seek(player.time() - 10),
       goTo: seek,
+      pan: (dx) => seek(player.time() + (dx / 2) * player.duration()), // as in video.ts
       zoom() {},
       playPause: player.playPause,
       volume: player.volume,

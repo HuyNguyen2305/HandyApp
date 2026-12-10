@@ -26,7 +26,7 @@ export function Sidebar({ items, selectedId, collapsed, onToggle, onSelect, onRe
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></svg>
         </button>
       </div>
-      <ul data-gesture-scroll style={{ listStyle: 'none', margin: 0, padding: 0, flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <ul style={{ listStyle: 'none', margin: 0, padding: 0, flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
         {items.map((it) => (
           <li key={it.id} style={{ display: 'flex' }}>
             <button

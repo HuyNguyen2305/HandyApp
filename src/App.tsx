@@ -92,8 +92,8 @@ export function App() {
   }, []);
   const profileRef = useRef(profile);
   profileRef.current = profile;
-  const toggleSidebar = useCallback(() => update({ ...profileRef.current, sidebarOpen: !profileRef.current.sidebarOpen }), [update]);
-  const dispatch = useMemo(() => createDispatcher({ handle: () => handleRef.current, layer: aim.set, fullscreen: (on) => (on === 'toggle' ? toggleFullscreen() : setFullscreen(on)), toggleSidebar, selectFile }), [aim, setFullscreen, toggleFullscreen, toggleSidebar, selectFile]);
+  const setSidebar = useCallback((open: boolean) => update({ ...profileRef.current, sidebarOpen: open }), [update]);
+  const dispatch = useMemo(() => createDispatcher({ handle: () => handleRef.current, fullscreen: setFullscreen, setSidebar, selectFile }), [setFullscreen, setSidebar, selectFile]);
   if (import.meta.env.MODE === 'e2e') (window as unknown as { __dispatch: typeof dispatch }).__dispatch = dispatch; // test hook; absent from production builds
   const reach = profile.reach[profile.view];
   useEffect(() => tracker.setReach(reach), [tracker, reach]);
@@ -105,11 +105,11 @@ export function App() {
     const offStatus = tracker.onStatus((s) => { const m = CAMERA_NOTICE[s]; if (m) setNotice(m); readout(s); });
     void tracker.start({ deviceId: profile.cameraId, reach });
     const off = tracker.onFrame((f) => {
-      aim.seen(f.hands.map((h) => ({ hand: h.side, name: poseOf(h) })));
-      for (const e of engine.update(f)) { dispatch(e); const label = labelFor(e); if (label) aim.say(label); }
+      for (const e of engine.update(f)) { dispatch(e); aim.say(labelFor(e)); }
+      aim.seen(engine.status().map(poseOf));
     });
     readout(tracker.status());
-    return () => { off(); offStatus(); if (!(settingsOpen.current && !gesturesNow.current)) tracker.stop(); aim.set(null, null); aim.seen(null); }; // switched off with Settings open: its camera preview stops it when it closes
+    return () => { off(); offStatus(); if (!(settingsOpen.current && !gesturesNow.current)) tracker.stop(); aim.seen(null); }; // switched off with Settings open: its camera preview stops it when it closes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tracker, aim, dispatch, profile.gestures, profile.cameraId]);
 

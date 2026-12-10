@@ -18,6 +18,7 @@ export const video: Viewer = {
       next: () => seek(v.currentTime + 10),
       prev: () => seek(v.currentTime - 10),
       goTo: seek,
+      pan: (dx) => seek(v.currentTime + (dx / 2) * v.duration), // a fist drag (dx 2: the hand across the whole camera frame) moves through the whole video
       zoom() {},
       volume: (d) => { v.volume = Math.min(1, Math.max(0, v.volume + d)); },
       playPause() { if (v.paused) void v.play().catch(() => {}); else v.pause(); }, // the browser may refuse to start it

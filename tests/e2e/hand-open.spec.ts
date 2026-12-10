@@ -3,9 +3,9 @@ import { test, expect } from '@playwright/test';
 
 const settings = async (page: import('@playwright/test').Page) => { await page.goto('/'); await page.getByRole('button', { name: 'Settings' }).click(); };
 
-test('an open right hand is found, labelled and shown with five extended fingers', async ({ page }) => {
+test('an open right hand is found, labelled and shown as an open palm', async ({ page }) => {
   await settings(page);
-  await expect(page.getByTestId('hand-debug')).toContainText(/Right · thumb, index, middle, ring, pinky extended/, { timeout: 20_000 });
+  await expect(page.getByTestId('hand-debug')).toContainText(/Right · Open palm/, { timeout: 20_000 });
 });
 
 test('a small hand is ignored at maximum Range and shown at minimum', async ({ page }) => {

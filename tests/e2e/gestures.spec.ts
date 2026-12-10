@@ -26,7 +26,6 @@ test('turning gestures on keeps the camera live after Settings closes, turning t
   await page.getByRole('button', { name: 'Done' }).click();
   await page.waitForTimeout(500);
   expect(await live(page)).toBeGreaterThan(0);
-  await expect(page.getByTestId('gesture-dot')).toHaveCount(0); // no hands, no pointer
   // The hand readout says so, low on the screen, clear of the notices at the top (review 2026-12-10).
   await expect(page.getByTestId('gesture-hands')).toHaveText('No hand in view');
   const box = (await page.getByTestId('gesture-hands').boundingBox())!, view = page.viewportSize()!;

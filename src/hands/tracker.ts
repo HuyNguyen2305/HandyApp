@@ -1,4 +1,4 @@
-import { createDescriber } from './describe';
+import { describe } from './describe';
 import { createHandModel, reachToMinSize } from './hand-model';
 import type { HandFrame, RawHand } from './types';
 
@@ -73,7 +73,7 @@ export function createTracker(deps: TrackerDeps = realDeps): Tracker {
     if (my !== gen) { stream.getTracks().forEach((t) => t.stop()); return; } // stop() came while the camera was opening
     reach = opts.reach;
     stats = { delegate: null, fps: 0, detectMs: 0, cameraFps: 0 }; lastReply = 0; lastCamera = 0;
-    const model = createHandModel(), describer = createDescriber();
+    const model = createHandModel();
     const worker = deps.createWorker();
     current = { stream, worker, video: null, loopId: 0 };
     stream.getVideoTracks()[0]?.addEventListener('ended', () => { if (my === gen) fail('The camera was disconnected'); });
@@ -94,7 +94,7 @@ export function createTracker(deps: TrackerDeps = realDeps): Tracker {
         if (lastReply) stats.fps = ease(stats.fps, 1000 / Math.max(1, now - lastReply));
         lastReply = now;
         const hands = model.update(m.hands as RawHand[], m.time, reachToMinSize(reach));
-        const frame = describer.describe(hands, m.time);
+        const frame = describe(hands, m.time);
         frameSubs.forEach((f) => f(frame));
       } else if (m.type === 'error') fail(m.message);
     };

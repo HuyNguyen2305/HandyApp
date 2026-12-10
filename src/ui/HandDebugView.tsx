@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Tracker, TrackerStats, TrackerStatus } from '../hands/tracker';
-import type { FingerName, HandFrame } from '../hands/types';
+import type { HandFrame } from '../hands/types';
+import { SHAPE_NAME } from './feedback';
 import type { Profile } from '../settings/profile';
 
 const LINKS = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
@@ -30,10 +31,7 @@ const statsLine = (s: TrackerStats) => `Camera ${Math.round(s.cameraFps)} frames
 // Below this the camera has slowed itself down; a webcam does that in a dark room, and gestures get slow and hard to see.
 const SLOW_CAMERA_FPS = 15;
 
-const describe = (f: HandFrame['hands'][number]) => {
-  const out = (Object.keys(f.fingers) as FingerName[]).filter((n) => f.fingers[n] === 'extended');
-  return `${f.side === 'left' ? 'Left' : 'Right'} · ${out.length ? `${out.join(', ')} extended` : 'no fingers extended'} · pinch ${f.pinch.toFixed(1)}`;
-};
+const describe = (f: HandFrame['hands'][number]) => `${f.side === 'left' ? 'Left' : 'Right'} · ${SHAPE_NAME[f.shape]} · model ${f.gesture.name} ${f.gesture.score.toFixed(2)}`;
 
 // Opening it starts the camera; closing it stops the camera, unless gestures are on and the app is using it.
 export function HandDebugView({ tracker, profile }: { tracker: Tracker; profile: Profile }) {
@@ -80,7 +78,7 @@ export function HandDebugView({ tracker, profile }: { tracker: Tracker; profile:
           {frame?.hands.length ? frame.hands.map((h) => <span key={h.side}>{describe(h)}</span>) : <span>No hands</span>}
         </div>
       )}
-      <button className="btn btn-secondary" disabled={!frame?.hands.length} onClick={() => void navigator.clipboard.writeText(JSON.stringify(frame!.hands.map(({ side, landmarks, size }) => ({ side, size, landmarks }))))}>
+      <button className="btn btn-secondary" disabled={!frame?.hands.length} onClick={() => void navigator.clipboard.writeText(JSON.stringify(frame!.hands.map(({ side, size, landmarks, world, gesture, shape }) => ({ side, size, shape, gesture, landmarks, world }))))}>
         Copy frame JSON
       </button>
     </div>
