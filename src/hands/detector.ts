@@ -8,6 +8,7 @@ export function createDetector<R>(open: (delegate: Delegate) => Promise<Landmark
   const toCPU = async (why: unknown) => {
     console.warn('Hand detection on the GPU failed; using the CPU.', why);
     try { current?.close(); } catch { /* already broken */ }
+    current = undefined; // closed: never use it again, even if the CPU will not open
     delegate = 'CPU';
     current = await open('CPU');
   };

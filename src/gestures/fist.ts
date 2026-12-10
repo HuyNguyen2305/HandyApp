@@ -69,6 +69,7 @@ export function fistRecognizer(pair: PairState = { until: -Infinity }): Recogniz
         if (s.armed && far(at, s.ref, FIST_MOVE)) {
           events.push({ type: 'pan', dx: at.x - s.ref.x, dy: at.y - s.ref.y });
           s.ref = copy(at);
+          fistRun[side]!.spent = true; // opening a fist that panned is letting go of the page, not gesture 9
         }
         if (!moved && s.pausable && !s.fired && t - s.stillSince >= FIST_HOLD_S) { s.fired = true; events.push({ type: 'playpause' }); }
       }

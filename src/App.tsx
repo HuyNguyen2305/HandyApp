@@ -100,13 +100,15 @@ export function App() {
   useEffect(() => {
     if (!profile.gestures) return;
     const engine = createGestureEngine();
-    const offStatus = tracker.onStatus((s) => { const m = CAMERA_NOTICE[s]; if (m) setNotice(m); });
+    // The hand readout shows only while the camera runs: "No hand in view" would hide why when it never started.
+    const readout = (s: TrackerStatus) => aim.seen(s === 'running' ? (aim.get().poses ?? []) : null);
+    const offStatus = tracker.onStatus((s) => { const m = CAMERA_NOTICE[s]; if (m) setNotice(m); readout(s); });
     void tracker.start({ deviceId: profile.cameraId, reach });
     const off = tracker.onFrame((f) => {
       aim.seen(f.hands.map((h) => ({ hand: h.side, name: poseOf(h) })));
       for (const e of engine.update(f)) { dispatch(e); const label = labelFor(e); if (label) aim.say(label); }
     });
-    aim.seen([]);
+    readout(tracker.status());
     return () => { off(); offStatus(); if (!(settingsOpen.current && !gesturesNow.current)) tracker.stop(); aim.set(null, null); aim.seen(null); }; // switched off with Settings open: its camera preview stops it when it closes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tracker, aim, dispatch, profile.gestures, profile.cameraId]);

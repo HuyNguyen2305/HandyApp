@@ -21,6 +21,10 @@
   --gesture-dot: 20px;
   --gesture-ring: 2px;
   --z-gesture: 20;
+  --gesture-inset: 16px;
+  --gesture-gap: 12px;
+  --gesture-pill-pad: 6px 12px;
+  --gesture-swatch: 8px;
   --radius: 10px;
   --sidebar-open: 248px;
   --sidebar-closed: 68px;

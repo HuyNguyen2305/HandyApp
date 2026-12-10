@@ -183,3 +183,31 @@ describe('zoom follows the hand smoothly, both ways', () => {
     expect(zooms(ev).indexOf('out')).toBeGreaterThan(zooms(ev).lastIndexOf('in'));
   });
 });
+
+// Review 2026-12-10 of the real-time changes.
+describe('review: real-time gestures do not misfire', () => {
+  it('a fist that pans, rests and then opens (letting go of the page) does not toggle full screen', () => {
+    const ev = chain(30, (t) => (t < 2200 ? fist({ x: ramp(t, 1000, 1500, 0.5, 0.7) }) : openPalm({ x: 0.7 })), 3000);
+    expect(types(ev)).toContain('pan');
+    expect(screens(ev)).toEqual([]);
+  });
+  it('a pinch drag survives a few frames where the bent finger reads as a fist', () => {
+    const shape = (t: number) => (t > 1500 && t < 1600 ? fist({ x: ramp(t, 1200, 2000, 0.5, 0.7) }) : pinch(0, { x: ramp(t, 1200, 2000, 0.5, 0.7) }));
+    const ev = chain(30, (t) => (t < 1000 ? point() : shape(t)), 2400);
+    const drags = ev.filter((e) => e.type === 'drag').map((e) => (e as { phase: string }).phase);
+    expect(drags.filter((p) => p === 'start')).toHaveLength(1);
+    expect(drags.filter((p) => p === 'end')).toHaveLength(0); // still held at the end
+  });
+  it('after a swipe, the arm dropping with the palm open is not a swipe down', () => {
+    const ev = chain(30, (t) => openPalm(t < 1000 ? { x: ramp(t, 600, 800, 0.3, 0.7) } : { x: 0.7, y: ramp(t, 1000, 1200, 0.7, 1.1) }), 2000);
+    expect(ev.filter((e) => e.type === 'swipe').map((e) => (e as { dir: string }).dir)).toEqual(['right']);
+  });
+  it('fingers held in the zoom pose with some wobble stop zooming and can scroll again', () => {
+    const gap = (t: number) => (t < 1300 ? ramp(t, 1000, 1300, 0.4, 0.9) : 0.9 + 0.06 * Math.sin(t / 40));
+    const ev = chain(30, (t) => { const lm = twoFingers(gap(t)); return t < 2500 ? lm : lm.map((p) => ({ ...p, y: p.y + ramp(t, 2500, 3000, 0, 0.2) })); }, 3200);
+    const zoomTimes = chain(30, (t) => twoFingers(gap(t)), 2500).filter((e) => e.type === 'zoom').length;
+    const zoomTimesShort = chain(30, (t) => twoFingers(gap(t)), 1900).filter((e) => e.type === 'zoom').length;
+    expect(zoomTimes - zoomTimesShort).toBe(0); // no zoom from the wobble between 1.9 s and 2.5 s
+    expect(types(ev)).toContain('scroll'); // and the same hand scrolls afterwards
+  });
+});

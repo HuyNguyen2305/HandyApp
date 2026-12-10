@@ -205,7 +205,7 @@ describe('dispatcher', () => {
     under(button);
     dispatch({ type: 'open', hand: 'right', x: 0.5, y: 0.5 });
     dispatch({ type: 'options', hand: 'right', x: 0.5, y: 0.5 });
-    expect(seen).toEqual(['click', 'dblclick', 'contextmenu']);
+    expect(seen).toEqual(['dblclick', 'contextmenu']); // the click already came with the first pinch (review 2026-12-10: no second click)
   });
 
   it('dragging over the viewer scrubs: 0.3 of the way from item 2 of 10 goes to 5', () => {

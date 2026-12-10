@@ -43,7 +43,7 @@ export function createDispatcher({ handle, layer, fullscreen, toggleSidebar, sel
         if (pointing?.hand === e.hand) { pointing = null; before = null; hover = null; layer(null, null); }
         break;
       case 'choose': (targetAt(e.x, e.y) as HTMLElement | null)?.click(); break;
-      case 'open': { const t = targetAt(e.x, e.y); if (t) { (t as HTMLElement).click(); fire(t, 'dblclick'); } break; }
+      case 'open': { const t = targetAt(e.x, e.y); if (t) fire(t, 'dblclick'); break; } // the click came with the first pinch
       case 'options': { const t = targetAt(e.x, e.y); if (t) fire(t, 'contextmenu'); break; }
       // The user's list: left = previous file, right = next file; up and down scroll the way the hand moves.
       case 'swipe':

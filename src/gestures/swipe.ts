@@ -3,7 +3,6 @@ import type { GestureEvent, Recognizer, Side } from './types';
 
 type Dir = 'left' | 'right' | 'up' | 'down';
 type Slot = { since: number; lastSeen: number; travel: { x: number; y: number }; armed: boolean; last: { dir: Dir; until: number } | null };
-const opposite = { left: 'right', right: 'left', up: 'down', down: 'up' } as const;
 
 // Reads only: it never owns a hand, since nothing below it cares about an open palm.
 export function swipeRecognizer(): Recognizer {
@@ -27,7 +26,7 @@ export function swipeRecognizer(): Recognizer {
         const horizontal = Math.abs(s.travel.x) >= Math.abs(s.travel.y);
         const dir: Dir = horizontal ? (s.travel.x > 0 ? 'right' : 'left') : s.travel.y > 0 ? 'down' : 'up';
         s.travel = { x: 0, y: 0 }; s.armed = false; // one swipe per stroke
-        if (s.last && s.last.dir === opposite[dir] && t < s.last.until) continue; // the hand coming back after a swipe
+        if (s.last && s.last.dir !== dir && t < s.last.until) continue; // the hand coming back, or the arm dropping, after a swipe
         events.push({ type: 'swipe', hand: side, dir });
         s.last = { dir, until: t + SWIPE_COOLDOWN_S };
       }

@@ -42,3 +42,17 @@ it('a failure on the CPU is reported, since there is nothing left to fall back t
   await det.start();
   await expect(det.detect(bitmap, 0)).rejects.toThrow('CPU lost');
 });
+
+it('if the CPU will not open after the GPU failed, later frames fail cleanly instead of using the closed GPU', async () => {
+  let closedUsed = false;
+  const open = async (d: Delegate) => {
+    if (d === 'CPU') throw new Error('no network');
+    let closed = false;
+    return { detectForVideo: () => { if (closed) closedUsed = true; throw new Error('GPU lost'); }, close: () => { closed = true; } };
+  };
+  const det = createDetector(open);
+  await det.start();
+  await expect(det.detect(bitmap, 0)).rejects.toThrow('no network');
+  await expect(det.detect(bitmap, 1)).rejects.toThrow();
+  expect(closedUsed).toBe(false);
+});

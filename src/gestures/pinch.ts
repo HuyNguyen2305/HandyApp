@@ -5,14 +5,14 @@ import type { GestureEvent, Recognizer, Side } from './types';
 type Pt = { x: number; y: number };
 type Slot = {
   mode: 'idle' | 'down' | 'wait'; // wait = released and clicked; a second pinch soon and near is an open (a double click)
-  startT: number; releasedAt: number; lostAt: number | null;
+  startT: number; releasedAt: number; lostAt: number | null; offSince: number | null; // offSince: when the hand stopped looking like a pinch
   start: Pt; at: Pt; // the pinch point (between thumb and index tips): where the hand points
   wrist0: Pt; wrist: Pt; // the wrist: what a drag measures, because fingers closing into a pinch move the pinch point but not the wrist
   dragging: boolean;
   fired: boolean; // options or open already happened for this press: nothing else may follow from it
 };
 const origin = { x: 0, y: 0 };
-const fresh = (): Slot => ({ mode: 'idle', startT: 0, releasedAt: 0, lostAt: null, start: origin, at: origin, wrist0: origin, wrist: origin, dragging: false, fired: false });
+const fresh = (): Slot => ({ mode: 'idle', startT: 0, releasedAt: 0, lostAt: null, offSince: null, start: origin, at: origin, wrist0: origin, wrist: origin, dragging: false, fired: false });
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const mid = (h: HandState): Pt => ({ x: clamp((h.landmarks[4].x + h.landmarks[8].x) / 2), y: clamp((h.landmarks[4].y + h.landmarks[8].y) / 2) });
 const wristOf = (h: HandState): Pt => ({ x: h.landmarks[0].x, y: h.landmarks[0].y });
@@ -25,7 +25,7 @@ export function pinchRecognizer(): Recognizer {
     const s = slots[side], pos = h ? mid(h) : s.at, wrist = h ? wristOf(h) : s.wrist;
     const lose = () => { slots[side] = fresh(); ev.push({ type: 'pointer-lost', hand: side }); return false; };
     const dragEnd = () => { if (s.dragging) ev.push({ type: 'drag', hand: side, phase: 'end', dx: wrist.x - s.wrist0.x, dy: wrist.y - s.wrist0.y }); };
-    const press = (fired: boolean) => Object.assign(s, { mode: 'down', startT: t, start: pos, at: pos, wrist0: wrist, wrist, dragging: false, fired, lostAt: null });
+    const press = (fired: boolean) => Object.assign(s, { mode: 'down', startT: t, start: pos, at: pos, wrist0: wrist, wrist, dragging: false, fired, lostAt: null, offSince: null });
     if (s.mode === 'down') {
       if (!h) {
         s.lostAt ??= t;
@@ -34,9 +34,14 @@ export function pinchRecognizer(): Recognizer {
         return lose();
       }
       s.lostAt = null;
-      // The fingers read as open for a frame or two while a hand closes, so a closing fist can look like a pinch at first.
-      // Once it reads as a fist, let it go (no click) so the fist gestures get it.
-      if (!pinchShape(h)) { dragEnd(); return lose(); }
+      // A hand closing into a fist looks like a pinch for a frame or two: once it reads as a fist, let it go at once (no click) so the
+      // fist gestures get it. A pinch held longer is real, and its bent finger can read as a fist for a few frames: hold on through that.
+      if (!pinchShape(h)) {
+        s.offSince ??= t;
+        if (t - s.startT < LOSS_GRACE_S || t - s.offSince > LOSS_GRACE_S) { dragEnd(); return lose(); }
+        return true;
+      }
+      s.offSince = null;
       if (h.pinch >= PINCH_OFF) {
         dragEnd();
         if (s.dragging || s.fired) return lose();

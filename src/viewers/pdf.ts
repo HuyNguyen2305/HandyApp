@@ -37,7 +37,10 @@ export const pdf: Viewer = {
       if (at !== zoom) stretch(); // zoomed again while drawing
     };
     // Shows a zoom at once by stretching the page on screen; it is drawn sharp once the zoom stops. Hand zoom sends ~30 small steps a second.
-    const stretch = () => { canvas.style.width = `${(drawn.w * zoom) / drawn.zoom}px`; canvas.style.height = `${(drawn.h * zoom) / drawn.zoom}px`; };
+    const stretch = () => {
+      if (!drawn.w) return; // nothing drawn yet
+      canvas.style.width = `${(drawn.w * zoom) / drawn.zoom}px`; canvas.style.height = `${(drawn.h * zoom) / drawn.zoom}px`;
+    };
     const goTo = (i: number) => {
       const n = Math.max(0, Math.min(doc.numPages - 1, i));
       if (n !== index) { index = n; void render(); }

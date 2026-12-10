@@ -6,25 +6,26 @@ const bounded = (factor: number) => Math.min(ZOOM_MAX_STEP, Math.max(1 / ZOOM_MA
 
 // Index and middle out, ring and pinky curled (the scroll pose): the gap between the two fingertips, in palm widths, sets the zoom.
 // It owns the hand only while the gap is changing, so the same pose still scrolls when the fingers hold still.
-// A first change of ZOOM_STEP starts a zoom (so wobble while scrolling is not one); after that the zoom follows the gap in small
-// steps both ways, one smooth adjustment (the user, 2026-12-10), until the fingers hold still for ZOOM_HOLD_S or the pose ends.
+// The zoom follows the gap in small steps both ways, one smooth adjustment (the user, 2026-12-10), but only while the gap keeps really
+// moving: a change of ZOOM_STEP within ZOOM_HOLD_S. So wobble (smaller than that) neither starts a zoom nor keeps one going,
+// and a hand held in the pose goes back to scrolling.
 export function spreadRecognizer(): Recognizer {
-  const slots: Partial<Record<Side, { ref: number; lastZoom: number; zooming: boolean }>> = {};
+  const slots: Partial<Record<Side, { ref: number; anchor: number; moved: number }>> = {};
   return {
     update(frame) {
       const events: GestureEvent[] = [], owns: Side[] = [], t = frame.time / 1000;
       for (const side of ['left', 'right'] as const) {
         const h = frame.hands.find((x) => x.side === side), f = h?.fingers;
         if (!h || !f || f.index !== 'extended' || f.middle !== 'extended' || f.ring !== 'curled' || f.pinky !== 'curled') { delete slots[side]; continue; }
-        const gap = dist(h.landmarks[8], h.landmarks[12]) / h.size, s = slots[side] ??= { ref: gap, lastZoom: -Infinity, zooming: false };
-        // Measured from the last step, so a slow spread adds up.
-        if (Math.abs(gap - s.ref) > (s.zooming ? ZOOM_FOLLOW : ZOOM_STEP)) {
+        const gap = dist(h.landmarks[8], h.landmarks[12]) / h.size, s = slots[side] ??= { ref: gap, anchor: gap, moved: -Infinity };
+        if (Math.abs(gap - s.anchor) > ZOOM_STEP) { s.anchor = gap; s.moved = t; }
+        if (t - s.moved > ZOOM_HOLD_S) continue;
+        owns.push(side);
+        if (Math.abs(gap - s.ref) > ZOOM_FOLLOW) {
           const factor = bounded(gap / Math.max(s.ref, 1e-3));
           events.push({ type: 'zoom', factor });
-          s.ref *= factor; s.lastZoom = t; s.zooming = true; // what the bound held back comes next frame
+          s.ref *= factor; // what the bound held back comes next frame
         }
-        if (t - s.lastZoom <= ZOOM_HOLD_S) owns.push(side);
-        else s.zooming = false;
       }
       return { events, owns };
     },

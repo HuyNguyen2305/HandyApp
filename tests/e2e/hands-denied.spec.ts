@@ -5,6 +5,7 @@ test('turning gestures on with no usable camera tells the user why', async ({ pa
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByLabel('Gestures').check();
   await expect(page.getByRole('status').filter({ hasText: /Gestures can't start|Gestures stopped/ })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('gesture-hands')).toHaveCount(0); // review 2026-12-10: no "No hand in view" when the camera never ran
 });
 
 test('without a usable camera, Settings says so plainly and the viewer still works', async ({ page }) => {
