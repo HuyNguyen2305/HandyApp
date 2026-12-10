@@ -83,6 +83,18 @@ describe('pinch recognizer', () => {
     expect(types(end)).toContain('pointer-lost');
   });
 
+  it('keeps the two hands apart: one drags while the other chooses', () => {
+    const { f, feed } = setup();
+    const two = (t: number) => [
+      { side: 'right' as const, landmarks: pinch(0, { x: 0.7 + Math.min(0.1, t / 3000), y: 0.6 }) },
+      { side: 'left' as const, landmarks: pinch(t < 300 ? 0 : 1, { x: 0.2, y: 0.6 }) },
+    ];
+    const ev = run(f, 0, 1200, two, feed);
+    expect(ev.filter((e) => e.type === 'choose')).toEqual([expect.objectContaining({ hand: 'left' })]);
+    expect(ev.some((e) => e.type === 'drag' && e.hand === 'right' && e.phase === 'start')).toBe(true);
+    expect(ev.some((e) => e.type === 'drag' && e.hand === 'left')).toBe(false);
+  });
+
   it('a fist is not a pinch', () => {
     const { r, f } = setup();
     const out = r.update(f.at(0, [{ side: 'right', landmarks: fist() }]));

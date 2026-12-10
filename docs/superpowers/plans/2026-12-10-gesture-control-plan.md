@@ -159,7 +159,7 @@ export function createDispatcher(deps: DispatchDeps): (e: GestureEvent) => void;
 
 - [ ] **Step 1: Write failing tests.** Profile: default `gestures` true, old profile loads true, `gestures: 'yes'` rejected. Dispatcher (jsdom, fake handle): swipe left → `next` once; swipe right → `prev`; swipe down → `scroll(1)`; `choose` over a `[data-gesture-target]` button clicks it; `choose` over nothing does nothing; drag from index 2 of 10 with dx 0.3 → `goTo(5)`. Debug view: unmounting with `keepRunning` does not call `tracker.stop`. E2E (`gestures.spec.ts`, camera project): the app shows no pointer dot with no hands; turning Gestures off in Settings stops the camera.
 - [ ] **Step 2: Run.** Expected: FAIL.
-- [ ] **Step 3: Implement** the dispatcher, the contract additions, `scroll` for `code` (scroll element), `pdf` and `image` (when zoomed, as pan) and leave paged text/epub/video without it, the profile field with a Settings switch (`aria-label="Gestures"`), `GestureLayer` mounting and the tracker→engine→dispatcher wiring in `App.tsx`.
+- [ ] **Step 3: Implement** the dispatcher, the contract additions, `scroll` for `code` (scroll element), `pdf` and `image` (when zoomed, as pan) and leave paged text/epub/video without it, the profile field with a Settings switch (`aria-label="Gestures"`), `GestureLayer` mounting (inside the viewer host element, so it still shows when the host is full screen) and the tracker→engine→dispatcher wiring in `App.tsx`.
 - [ ] **Step 4: Run** `npm run lint`, `npm test`, `npm run e2e`. Expected: all pass.
 - [ ] **Step 5: Commit** `feat: wire gestures to the app`.
 
@@ -260,6 +260,6 @@ export function createDispatcher(deps: DispatchDeps): (e: GestureEvent) => void;
 
 - [ ] **Step 1: Write `replay.test.ts`:** for each fixture, feed its frames to `createGestureEngine(defaultRecognizers())` and assert the expected event types (point → `pointer`, pinch → `choose` after the double-pinch wait, fist → none, thumb up → `confirm`, swipe → `swipe`). Skip a fixture that is not there yet.
 - [ ] **Step 2: Run.** Expected: the cases with a fixture present PASS or show which threshold to change.
-- [ ] **Step 3: Tune** `thresholds.ts` against the real captures. Record each changed value and why in `vault/memory.md`.
+- [ ] **Step 3: Check the fist capture:** it must not produce `choose`, `open`, `options` or a drag (a fist may look like a pinch); if it does, tighten `pinchShape` in `pinch.ts`. Then tune `thresholds.ts` against the real captures. Record each changed value and why in `vault/memory.md`.
 - [ ] **Step 4: Run** `npm run lint`, `npm test`, `npm run e2e`. Expected: all pass.
 - [ ] **Step 5: Update docs** (`vault/progress.md` current step, `CLAUDE.md` architecture and file list) and commit `docs: gesture control done`. Then run the final review and fix findings.
