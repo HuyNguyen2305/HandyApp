@@ -5,6 +5,7 @@ Read this first in every session. It says which step we are on, what to do next 
 ## ▶ Current step: Phase 2, steps 1-3 built (hand tracking foundation); waiting for real hand clips and your gesture list
 
 - Built on branch `phase-2-plan` (not merged): `src/hands/` (worker, tracker, hand model, describer), the debug view in Settings, and a per-mode `reach` setting. Plan: `docs/superpowers/plans/2026-12-10-hand-tracking-foundation-plan.md`. Design: `docs/superpowers/specs/2026-12-10-hand-tracking-foundation-design.md`.
+- **Confirmed by the user (2026-12-10):** the debug view works with real hands on their laptop webcam.
 - Checked by hand in Chrome with the real webcam: the camera starts when Settings opens, stops when it closes, and the view shows the preview and "No hands". Hands found by the worker earlier (21 landmarks, Left/Right).
 - **Still to do for the foundation:** record the clips `tests/fixtures/hands/open-right-hand.mjpeg` and `two-hands-spreading.mjpeg` (the `hand-open` and `hands-two` e2e projects switch on when they exist), and replay fixtures from "Copy frame JSON" for fist, point and pinch. Tune finger thresholds and smoothing on them.
 - **Phase 2 step 4 (yours):** list the gestures you want as app functions. Step 5 then connects them (adds `pan`/scroll to `ViewerHandle`).
