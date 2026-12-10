@@ -111,6 +111,26 @@ describe('dispatcher', () => {
     expect(handle.goTo).toHaveBeenLastCalledWith(0);
   });
 
+  it('a drag that starts on a button does not scrub even if the hand has left the button by the time the drag is recognised', () => {
+    const { handle, dispatch, button, plain, under } = setup();
+    under(button);
+    dispatch(pointer(0.5, 0.5));
+    under(plain);
+    dispatch(pointer(0.56, 0.5));
+    dispatch({ type: 'drag', hand: 'right', phase: 'start', dx: 0, dy: 0 });
+    dispatch({ type: 'drag', hand: 'right', phase: 'move', dx: 0.3, dy: 0 });
+    expect(handle.goTo).not.toHaveBeenCalled();
+  });
+
+  it('dragging when the length is unknown (a video before it has loaded) does nothing', () => {
+    const { handle, dispatch, plain, under } = setup(0, NaN);
+    under(plain);
+    dispatch(pointer());
+    dispatch({ type: 'drag', hand: 'right', phase: 'start', dx: 0, dy: 0 });
+    dispatch({ type: 'drag', hand: 'right', phase: 'move', dx: 0.3, dy: 0 });
+    expect(handle.goTo).not.toHaveBeenCalled();
+  });
+
   it('a drag that starts on a button does not scrub', () => {
     const { handle, dispatch, button, under } = setup();
     under(button);

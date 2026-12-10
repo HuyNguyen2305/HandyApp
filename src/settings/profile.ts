@@ -21,7 +21,7 @@ function parse(x: any): Profile | null {
     || !(x.cameraId === null || typeof x.cameraId === 'string')) return null;
   // Profiles saved before reach existed have none: they get the default.
   if (x.reach !== undefined && !(inRange(x.reach?.desktop) && inRange(x.reach?.projector))) return null;
-  // gestures is opt-in: the camera must not start until the user turns it on. Profiles saved before it existed load as off.
+  // gestures is opt-in: it starts off, and the camera runs only after the user turned it on (a saved or imported profile keeps that choice). Profiles saved before it existed load as off.
   if (x.gestures !== undefined && typeof x.gestures !== 'boolean') return null;
   return { version: 1, view: x.view, cameraId: x.cameraId, sidebarOpen: x.sidebarOpen, reach: x.reach ? { desktop: x.reach.desktop, projector: x.reach.projector } : defaultProfile.reach, gestures: x.gestures ?? false };
 }

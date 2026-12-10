@@ -26,6 +26,12 @@ describe('two-finger scroll recognizer', () => {
     expect(e.y).toBeCloseTo((lm[8].y + lm[12].y) / 2, 5);
   });
 
+  it('slow movement still scrolls: it adds up instead of being swallowed frame by frame', () => {
+    const { f, feed } = setup();
+    const ev = scrolls(run(f, 0, 600, (t) => [{ side: 'right', landmarks: two({ y: 0.4 + 0.0015 * (t / (1000 / 30)) }) }], feed));
+    expect(ev.reduce((a, e) => a + e.dy, 0)).toBeGreaterThan(0.02);
+  });
+
   it('a still hand emits nothing', () => {
     const { f, feed } = setup();
     expect(scrolls(run(f, 0, 500, () => [{ side: 'right', landmarks: two({}) }], feed))).toEqual([]);

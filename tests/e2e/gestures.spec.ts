@@ -29,5 +29,8 @@ test('turning gestures on keeps the camera live after Settings closes, turning t
   await expect(page.getByTestId('gesture-dot')).toHaveCount(0); // no hands, no pointer
   await settings(page);
   await page.getByLabel('Gestures').uncheck();
+  await page.waitForTimeout(500);
+  expect(await live(page)).toBeGreaterThan(0); // the preview in Settings is still showing
+  await page.getByRole('button', { name: 'Done' }).click();
   await expect.poll(() => live(page)).toBe(0);
 });

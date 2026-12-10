@@ -69,18 +69,23 @@ export function App() {
   // Gestures: camera frames -> engine -> dispatcher. Off by default; turning it off ends the camera.
   const handleRef = useRef(handle);
   handleRef.current = handle;
+  const settingsOpen = useRef(settings);
+  settingsOpen.current = settings;
+  const gesturesNow = useRef(profile.gestures);
+  gesturesNow.current = profile.gestures;
+  const dispatch = useMemo(() => createDispatcher({ handle: () => handleRef.current, layer: aim.set }), [aim]);
+  if (import.meta.env.MODE === 'e2e') (window as unknown as { __dispatch: typeof dispatch }).__dispatch = dispatch; // test hook; absent from production builds
   const reach = profile.reach[profile.view];
   useEffect(() => tracker.setReach(reach), [tracker, reach]);
   useEffect(() => {
     if (!profile.gestures) return;
     const engine = createGestureEngine();
-    const dispatch = createDispatcher({ handle: () => handleRef.current, layer: aim.set });
     const offStatus = tracker.onStatus((s) => { const m = CAMERA_NOTICE[s]; if (m) setNotice(m); });
     void tracker.start({ deviceId: profile.cameraId, reach });
     const off = tracker.onFrame((f) => engine.update(f).forEach(dispatch));
-    return () => { off(); offStatus(); tracker.stop(); aim.set(null, null); };
+    return () => { off(); offStatus(); if (!(settingsOpen.current && !gesturesNow.current)) tracker.stop(); aim.set(null, null); }; // switched off with Settings open: its camera preview stops it when it closes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tracker, aim, profile.gestures, profile.cameraId]);
+  }, [tracker, aim, dispatch, profile.gestures, profile.cameraId]);
 
   const dialog = pasting && <PasteLinkDialog onAdd={(l) => { store.addLink(l); setPasting(false); }} onClose={() => setPasting(false)} />;
   const panel = settings && <SettingsPanel profile={profile} tracker={tracker} onChange={update} onClose={() => setSettings(false)} />;

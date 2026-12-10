@@ -12,6 +12,7 @@ export type DispatchDeps = {
 
 export function createDispatcher({ handle, layer }: DispatchDeps): (e: GestureEvent) => void {
   let pointing: { hand: Side; target: Element | null } | null = null;
+  let before: Element | null = null; // the target one pointer event ago: the hand may have left it by the time a drag is recognised
   let scrub: { index: number; count: number } | null = null;
   const targetAt = (x: number, y: number) => document.elementFromPoint(x * innerWidth, y * innerHeight)?.closest(TARGET) ?? null;
   const fire = (el: Element, type: string) => el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
@@ -21,12 +22,13 @@ export function createDispatcher({ handle, layer }: DispatchDeps): (e: GestureEv
     switch (e.type) {
       case 'pointer': {
         const target = targetAt(e.x, e.y);
+        before = pointing?.target ?? null;
         pointing = { hand: e.hand, target };
         layer({ x: e.x, y: e.y, hand: e.hand }, target?.getBoundingClientRect() ?? null);
         break;
       }
       case 'pointer-lost':
-        if (pointing?.hand === e.hand) { pointing = null; layer(null, null); }
+        if (pointing?.hand === e.hand) { pointing = null; before = null; layer(null, null); }
         break;
       case 'choose': (targetAt(e.x, e.y) as HTMLElement | null)?.click(); break;
       case 'open': { const t = targetAt(e.x, e.y); if (t) { (t as HTMLElement).click(); fire(t, 'dblclick'); } break; }
@@ -40,7 +42,7 @@ export function createDispatcher({ handle, layer }: DispatchDeps): (e: GestureEv
         else h?.scroll?.(e.dir === 'down' ? 1 : -1);
         break;
       case 'drag':
-        if (e.phase === 'start') scrub = h && !pointing?.target ? { index: h.position().index, count: h.position().count } : null;
+        if (e.phase === 'start') { const p = h?.position(); scrub = p && Number.isFinite(p.count) && !(pointing?.target || before) ? { index: p.index, count: p.count } : null; }
         else if (e.phase === 'move' && scrub) h?.goTo(Math.min(scrub.count - 1, Math.max(0, Math.round(scrub.index + e.dx * scrub.count))));
         else if (e.phase === 'end') scrub = null;
         break;

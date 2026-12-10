@@ -5,7 +5,7 @@ type Props = { pointer: { x: number; y: number; hand?: Side } | null; highlight:
 // Decoration only: shows where the finger points and which target it is over. It never takes clicks.
 export function GestureLayer({ pointer, highlight }: Props) {
   return (
-    <div data-testid="gesture-layer" aria-hidden="true" style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 'var(--z-gesture)' as unknown as number }}>
+    <div data-testid="gesture-layer" aria-hidden="true" style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 'var(--z-gesture)' }}>
       {highlight && (
         <div
           data-testid="gesture-ring"

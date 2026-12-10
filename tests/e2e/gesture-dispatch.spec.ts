@@ -1,0 +1,26 @@
+import { test, expect, type Page } from '@playwright/test';
+
+// Sends gesture events straight to the app's dispatcher (a hook that exists only in the e2e build),
+// so the whole chain from event to viewer and overlay runs in a real browser.
+const send = (page: Page, e: object) => page.evaluate((ev) => (window as any).__dispatch(ev), e);
+
+test('swipes change the page; pointing highlights Next and choosing presses it', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('file-input').setInputFiles('tests/fixtures/sample.pdf');
+  const footer = page.getByTestId('footer');
+  await expect(footer).toContainText('1 / 3');
+  await send(page, { type: 'swipe', hand: 'right', dir: 'right' });
+  await expect(footer).toContainText('2 / 3');
+  await send(page, { type: 'swipe', hand: 'right', dir: 'left' });
+  await expect(footer).toContainText('1 / 3');
+
+  const box = (await page.getByRole('button', { name: 'Next' }).boundingBox())!, vp = page.viewportSize()!;
+  const at = { x: (box.x + box.width / 2) / vp.width, y: (box.y + box.height / 2) / vp.height };
+  await send(page, { type: 'pointer', hand: 'right', ...at });
+  await expect(page.getByTestId('gesture-dot')).toBeVisible();
+  await expect(page.getByTestId('gesture-ring')).toBeVisible();
+  await send(page, { type: 'choose', hand: 'right', ...at });
+  await expect(footer).toContainText('2 / 3');
+  await send(page, { type: 'pointer-lost', hand: 'right' });
+  await expect(page.getByTestId('gesture-dot')).toHaveCount(0);
+});
