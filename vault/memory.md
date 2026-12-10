@@ -123,5 +123,8 @@ Key types:
 - **ViewerHandle additions (all optional):** `scroll(dy)`, `pan(dx, dy)` (content follows the hand), `volume(delta)`, `playPause()`. A viewer without one ignores the gesture.
 - **Full screen:** a hand gesture is not a click, so the browser may refuse `requestFullscreen`. The app then fills the window itself (`appFull`: sidebar and footer hidden, Esc leaves). F11 gives true full screen.
 - **Camera:** `Profile.gestures` (default false). On = the camera runs for the whole session; the Settings preview does not stop it. Turning it off with Settings open keeps the preview until Settings closes.
+- **Dialogs:** a modal dialog covers everything outside it, so `AimLayer` draws inside the open `dialog`; a confirm presses the dialog's `[data-gesture-default]` button (Done, Open).
+- **Full screen by hand:** fist held still 0.3 s then open palm = on; open palm held 0.3 s then a fist that stays still 0.3 s = off. Moving fists pan instead.
+- **Swipes** left/right select the previous/next file (the user's list); pages are reached by the pinch-hold-move scrub.
 - **Test hooks (e2e build only):** `window.__handle` (viewer) and `window.__dispatch(event)` (the dispatcher).
 - **Rulings made while building** (see git log and the ledger notes in `vault/gestures.md`): pointer ignores the thumb; pinch needs thumb or index extended; choose = click, open = click + dblclick, options = `contextmenu` event; confirm presses what was pointed at in the last 3 s, else the open dialog's main button.
