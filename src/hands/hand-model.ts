@@ -3,8 +3,10 @@ import type { Hand, Landmark, RawHand } from './types';
 // reach 0..1 (higher sees smaller, farther hands) -> the smallest palm width that still counts.
 export const reachToMinSize = (reach: number): number => 0.25 - 0.23 * Math.min(1, Math.max(0, reach));
 
-// One-euro filter: smooth when the hand is still, light when it moves fast. shortcut: values tuned by hand, retune on recorded data.
-const MIN_CUTOFF = 1.0, BETA = 0.05, D_CUTOFF = 1.0;
+// One-euro filter: smooth when the hand is still, light when it moves fast. Coordinates are fractions of the frame, so BETA must be
+// large: at 0.05 it lagged a moving hand by ~130 ms and flattened swipes. 10 gives ~11 ms lag and keeps a tremble to about a third
+// (measured 2026-12-10, tests in hand-model.test.ts and gestures/pipeline.test.ts).
+const MIN_CUTOFF = 1.0, BETA = 10, D_CUTOFF = 1.0;
 const alpha = (dt: number, cutoff: number) => 1 / (1 + 1 / (2 * Math.PI * cutoff) / dt);
 
 type Slot = { t: number; x: number[]; dx: number[] };

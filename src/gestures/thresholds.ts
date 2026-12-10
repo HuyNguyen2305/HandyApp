@@ -42,3 +42,7 @@ export const THUMB_SWIPE = 0.2; // thumb up moving right this far...
 export const THUMB_SWIPE_S = 1; // ...within this long toggles the file bar
 export const VOLUME_STEP = 0.05; // volume change per step while the thumb is held
 export const VOLUME_STEP_S = 0.25; // time between steps
+
+// After a finished gesture (swipe, choose, open, options, full screen, play/pause, confirm, file bar), everything but the pointer
+// is ignored this long, so the end of one gesture (the hand coming back, opening, dropping) is not read as the next. The user asked for about 1 s.
+export const GESTURE_PAUSE_S = 1;

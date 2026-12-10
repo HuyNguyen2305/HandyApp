@@ -128,3 +128,9 @@ Key types:
 - **Swipes** left/right select the previous/next file (the user's list); pages are reached by the pinch-hold-move scrub.
 - **Test hooks (e2e build only):** `window.__handle` (viewer) and `window.__dispatch(event)` (the dispatcher).
 - **Rulings made while building** (see git log and the ledger notes in `vault/gestures.md`): pointer ignores the thumb; pinch needs thumb or index extended; choose = click, open = click + dblclick, options = `contextmenu` event; confirm presses what was pointed at in the last 3 s, else the open dialog's main button.
+
+## Speed fixes after the first real try (2026-12-10)
+
+- **Measured on the user's laptop (Chrome, localhost):** camera 640x480 at 30 fps. MediaPipe on the CPU: 125 ms a frame (the worker managed 5.2 frames/s, 170 ms round trip). On the GPU: 24 ms (worker: 18 ms round trip, 22 frames/s). The worker now asks for the GPU and falls back to the CPU.
+- **Smoothing:** the one-euro BETA was 0.05, far too small for coordinates in frame fractions: ~130 ms lag, 0.4-0.5 s to catch up after a fast move, and a real swipe never reached the swipe speed. BETA = 10 now: ~11 ms lag, full swipe speed, tremble kept to about a third. `tests/unit/gestures/pipeline.test.ts` runs the whole chain (hand model + describer + engine) so the filter can no longer hide from the gesture tests.
+- **Pause after a gesture:** the user asked for about 1 s. After a finished gesture (swipe, choose, open, options, full screen, play/pause, confirm, file bar) the engine ignores everything but the pointer and drag ends for `GESTURE_PAUSE_S` = 1 s. Continuous gestures (pan, zoom, scroll, volume) do not start it.

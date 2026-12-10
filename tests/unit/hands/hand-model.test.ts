@@ -33,12 +33,35 @@ describe('hand model', () => {
     expect(reachToMinSize(-3)).toBeCloseTo(0.25);
     expect(reachToMinSize(7)).toBeCloseTo(0.02);
   });
-  it('smoothing: a one-frame jump of 0.3 in x moves the output by less than 0.15', () => {
+  // Measured 2026-12-10: the first filter lagged a moving hand by ~130 ms and cut a real swipe below the swipe speed.
+  it('keeps up with a moving hand: at 1 frame width per second it trails by less than 40 ms', () => {
     const m = createHandModel();
-    for (let i = 0; i < 5; i++) m.update([raw('Left', 0.3)], i * 33, 0);
-    const before = m.update([raw('Left', 0.3)], 5 * 33, 0)[0].landmarks[0].x;
-    const after = m.update([raw('Left', 0.6)], 6 * 33, 0)[0].landmarks[0].x;
-    expect(Math.abs(after - before)).toBeLessThan(0.15);
+    let lag = 0;
+    for (let i = 0; i <= 15; i++) {
+      const truth = 0.2 + i / 30; // 1 frame width per second at 30 fps
+      const x = m.update([raw('Left', 1 - truth)], i * 1000 / 30, 0)[0].landmarks[0].x; // the camera sees 1 - truth; the model mirrors it back to truth
+      lag = (truth - x) * 1000; // frame widths behind at 1 fw/s = seconds behind
+    }
+    expect(lag).toBeLessThan(40);
+  });
+  it('a hand that moves fast and stops is shown there within 3 frames', () => {
+    const m = createHandModel();
+    let t = 0;
+    for (let i = 0; i < 10; i++, t += 1000 / 30) m.update([raw('Left', 0.3)], t, 0);
+    for (const x of [0.43, 0.57, 0.7]) { m.update([raw('Left', x)], t, 0); t += 1000 / 30; } // 0.4 in 0.1 s
+    let shown = 0;
+    for (let i = 0; i < 3; i++, t += 1000 / 30) shown = 1 - m.update([raw('Left', 0.7)], t, 0)[0].landmarks[0].x;
+    expect(shown).toBeGreaterThan(0.3 + 0.9 * 0.4);
+  });
+  it('a still but trembling hand is steadied: the tremble comes out at most half as large', () => {
+    const m = createHandModel(), ins: number[] = [], outs: number[] = [];
+    for (let i = 0; i < 120; i++) {
+      const x = 0.5 + 0.004 * Math.sin(i * 2.3) * Math.cos(i * 1.7); // MediaPipe-sized jitter, a few pixels
+      const y = 1 - m.update([raw('Left', x)], i * 1000 / 30, 0)[0].landmarks[0].x;
+      if (i >= 30) { ins.push(x); outs.push(y); }
+    }
+    const spread = (v: number[]) => { const mean = v.reduce((a, b) => a + b, 0) / v.length; return Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / v.length); };
+    expect(spread(outs)).toBeLessThan(spread(ins) / 2);
   });
   it('steady input stays within 0.001 of the input', () => {
     const m = createHandModel();
