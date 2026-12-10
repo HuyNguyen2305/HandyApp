@@ -34,6 +34,12 @@ export function SettingsPanel({ profile, onChange, onClose }: Props) {
         <h2 style={{ margin: 0, fontSize: 20 }}>Settings</h2>
         <div style={{ display: 'flex', gap: 12 }}>{seg('desktop', 'Desktop')}{seg('projector', 'Projector')}</div>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 15 }}>
+          Range
+          <input type="range" aria-label="Range" min={0} max={1} step={0.05} value={profile.reach[profile.view]}
+            onChange={(e) => onChange({ ...profile, reach: { ...profile.reach, [profile.view]: Number(e.target.value) } })} />
+          <span style={{ color: 'var(--muted)', fontSize: 14 }}>Higher sees smaller, farther hands.</span>
+        </label>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 15 }}>
           Camera
           <select value={profile.cameraId ?? ''} onChange={(e) => onChange({ ...profile, cameraId: e.target.value || null })}
             style={{ height: 'var(--touch)', borderRadius: 'var(--radius)', background: 'var(--bg)', color: 'var(--text)', border: '1px solid var(--border-strong)', padding: '0 12px' }}>

@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { SettingsPanel } from '../../../src/ui/SettingsPanel';
-import { defaultProfile } from '../../../src/settings/profile';
+import { defaultProfile, type Profile } from '../../../src/settings/profile';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -33,5 +33,22 @@ it('hides cameras whose ids are hidden until permission, and keeps a saved camer
   await act(async () => root.render(<SettingsPanel profile={{ ...defaultProfile, cameraId: 'saved-cam' }} onChange={() => {}} onClose={() => {}} />));
   const values = [...el.querySelectorAll('option')].map((o) => o.value);
   expect(values).toEqual(['', 'saved-cam']);
+  act(() => root.unmount());
+});
+
+it('the Range slider shows the reach of the current view and changes only that view', async () => {
+  HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
+  const el = document.createElement('div');
+  document.body.append(el);
+  const root = createRoot(el);
+  let profile: Profile = { ...defaultProfile, view: 'projector' };
+  const render = () => act(() => root.render(<SettingsPanel profile={profile} onChange={(p) => { profile = p; render(); }} onClose={() => {}} />));
+  await render();
+  const slider = el.querySelector<HTMLInputElement>('input[type=range][aria-label="Range"]')!;
+  expect([slider.min, slider.max, slider.step]).toEqual(['0', '1', '0.05']);
+  expect(Number(slider.value)).toBeCloseTo(0.9);
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+  await act(async () => { set.call(slider, '0.4'); slider.dispatchEvent(new Event('input', { bubbles: true })); });
+  expect(profile.reach).toEqual({ desktop: 0.75, projector: 0.4 });
   act(() => root.unmount());
 });

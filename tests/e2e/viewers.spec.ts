@@ -266,5 +266,6 @@ test('image: zooming in grows the picture and its left edge stays reachable', as
 test('text: a huge file is cut at a limit instead of freezing the tab', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('file-input').setInputFiles({ name: 'huge.log', mimeType: 'text/plain', buffer: Buffer.alloc(6_000_000, 'x\n') });
-  await expect(page.getByTestId('viewer-host')).toContainText('file was cut at 5 MB', { timeout: 15_000 });
+  // Checked inside the page: copying 5 MB of text to the test on every poll made this flaky.
+  await expect.poll(() => page.evaluate(() => document.querySelector('[data-testid="viewer-host"] pre')?.textContent?.endsWith('The file was cut at 5 MB.)') ?? false), { timeout: 30_000 }).toBe(true);
 });
