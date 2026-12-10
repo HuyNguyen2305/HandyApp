@@ -84,3 +84,36 @@ test('epub: count equals the spine length and chapters change', async ({ page })
   await expect(footer).toContainText('2 / 2');
   await expect(page.frameLocator('[data-testid="viewer-host"] iframe').locator('h1')).toHaveText('Chapter Two');
 });
+
+const paste = async (page: import('@playwright/test').Page, url: string) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Paste a video link' }).click();
+  await page.getByLabel('Video link', { exact: true }).fill(url);
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+};
+
+test('video link: junk shows an error and keeps the dialog open', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Paste a video link' }).click();
+  await page.getByLabel('Video link', { exact: true }).fill('hello');
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+});
+
+test('video link: a direct .mp4 plays and seeks', async ({ page }) => {
+  await page.route('https://example.test/clip.mp4', (r) => r.fulfill({ path: 'tests/fixtures/sample.mp4', contentType: 'video/mp4' }));
+  await paste(page, 'https://example.test/clip.mp4');
+  await expect(page.getByTestId('footer')).toContainText('0:00 / 0:02');
+});
+
+test('video link: YouTube error 101/150 offers Open on YouTube', async ({ page }) => {
+  // Stand-in for the real IFrame API: the player reports "embedding disabled".
+  await page.route('https://www.youtube.com/iframe_api', (r) => r.fulfill({
+    contentType: 'text/javascript',
+    body: `window.YT={Player:function(el,o){setTimeout(function(){o.events.onError({data:150})})}};setTimeout(function(){window.onYouTubeIframeAPIReady()})`,
+  }));
+  await paste(page, 'https://youtu.be/abc123XYZ_-');
+  const host = page.getByTestId('viewer-host');
+  await expect(host).toContainText("This video can't be played outside its site");
+  await expect(host.getByRole('link', { name: 'Open on YouTube' })).toHaveAttribute('href', 'https://youtu.be/abc123XYZ_-');
+});

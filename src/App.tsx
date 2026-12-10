@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { StartScreen } from './ui/StartScreen';
 import { Sidebar } from './ui/Sidebar';
 import { Footer } from './ui/Footer';
+import { PasteLinkDialog } from './ui/PasteLinkDialog';
 import { ViewerHost } from './ui/ViewerHost';
 import { useKeyboard } from './ui/useKeyboard';
 import { enterFullscreen, exitFullscreen, onFullscreenChange } from './ui/fullscreen';
@@ -19,6 +20,7 @@ export function App() {
   const [fs, setFs] = useState(false);
   const [, tick] = useState(0);
   const host = useRef<HTMLDivElement>(null);
+  const [pasting, setPasting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const openFiles = useCallback(async (files: File[]) => {
@@ -42,14 +44,15 @@ export function App() {
   }, []);
   useKeyboard(handle, toggleFullscreen);
 
+  const dialog = pasting && <PasteLinkDialog onAdd={(l) => { store.addLink(l); setPasting(false); }} onClose={() => setPasting(false)} />;
   const toast = notice && (
     <div role="status" style={{ position: 'fixed', top: 16, left: '50%', transform: 'translateX(-50%)', background: 'var(--surface-2)', border: '1px solid var(--border-strong)', borderRadius: 'var(--radius)', padding: '12px 16px', fontSize: 14, zIndex: 10 }}>{notice}</div>
   );
   if (!selected) {
-    return <>{toast}<StartScreen onOpenFiles={openFiles} onPasteLink={() => {}} onOpenSettings={() => {}} /></>;
+    return <>{toast}{dialog}<StartScreen onOpenFiles={openFiles} onPasteLink={() => setPasting(true)} onOpenSettings={() => {}} /></>;
   }
   return (
-    <>{toast}
+    <>{toast}{dialog}
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
         {!fs && (
@@ -61,6 +64,7 @@ export function App() {
             onSelect={store.select}
             onRemove={store.remove}
             onAddFiles={openFiles}
+            onPasteLink={() => setPasting(true)}
           />
         )}
         <ViewerHost ref={host} item={selected} onHandle={setHandle} />
