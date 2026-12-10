@@ -4,7 +4,8 @@ import type { ViewerHandle } from '../viewers/contract';
 
 // What a hand can point at: any enabled button or link, or anything marked.
 const TARGET = 'button:not(:disabled), a[href], [data-gesture-target]';
-const CONFIRM_MEMORY_MS = 3000; // a confirm presses what the hand rested on in the last 3 s
+// The thumbs up is the click (the user, 2026-12-10): it presses what the pointer rested on just before the hand changed shape.
+const CONFIRM_MEMORY_MS = 1500; // long enough for pointing -> thumbs up -> lowering; not so long it presses something from before
 const DWELL_MS = 300; // "rested on": pointing at the same thing this long, so a finger sweeping across a button does not count
 
 export type DispatchDeps = {
@@ -18,11 +19,10 @@ export type DispatchDeps = {
 export function createDispatcher({ handle, layer, fullscreen, toggleSidebar, selectFile }: DispatchDeps): (e: GestureEvent) => void {
   let pointing: { hand: Side; target: Element | null } | null = null;
   let before: Element | null = null; // the target one pointer event ago: the hand may have left it by the time a drag is recognised
-  let hover: { target: Element; since: number } | null = null;
+  let hover: { target: Element | null; since: number } | null = null;
   let recent: { target: Element; at: number } | null = null; // what the hand last rested on, for a confirm that comes after it changed shape
   let scrub: { index: number; count: number } | null = null;
   const targetAt = (x: number, y: number) => document.elementFromPoint(x * innerWidth, y * innerHeight)?.closest(TARGET) ?? null;
-  const fire = (el: Element, type: string) => el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
 
   function run(e: GestureEvent) {
     const h = handle();
@@ -31,20 +31,14 @@ export function createDispatcher({ handle, layer, fullscreen, toggleSidebar, sel
         const target = targetAt(e.x, e.y), now = performance.now();
         before = pointing?.target ?? null;
         pointing = { hand: e.hand, target };
-        if (!target) hover = null;
-        else {
-          if (hover?.target !== target) hover = { target, since: now };
-          if (now - hover.since >= DWELL_MS) recent = { target, at: now };
-        }
+        if (!hover || hover.target !== target) hover = { target, since: now };
+        if (now - hover.since >= DWELL_MS) recent = target ? { target, at: now } : null; // resting on nothing forgets the last button
         layer({ x: e.x, y: e.y, hand: e.hand }, target?.getBoundingClientRect() ?? null);
         break;
       }
       case 'pointer-lost':
         if (pointing?.hand === e.hand) { pointing = null; before = null; hover = null; layer(null, null); }
         break;
-      case 'choose': (targetAt(e.x, e.y) as HTMLElement | null)?.click(); break;
-      case 'open': { const t = targetAt(e.x, e.y); if (t) fire(t, 'dblclick'); break; } // the click came with the first pinch
-      case 'options': { const t = targetAt(e.x, e.y); if (t) fire(t, 'contextmenu'); break; }
       // The user's list: left = previous file, right = next file; up and down scroll the way the hand moves.
       case 'swipe':
         if (e.dir === 'left') selectFile(-1);

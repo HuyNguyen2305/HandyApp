@@ -6,7 +6,6 @@ export type Side = 'left' | 'right';
 export type GestureEvent =
   | { type: 'pointer'; hand: Side; x: number; y: number }
   | { type: 'pointer-lost'; hand: Side }
-  | { type: 'choose' | 'open' | 'options'; hand: Side; x: number; y: number }
   | { type: 'drag'; hand: Side; phase: 'start' | 'move' | 'end'; dx: number; dy: number }
   | { type: 'swipe'; hand: Side; dir: 'left' | 'right' | 'up' | 'down' }
   | { type: 'scroll'; hand: Side; dy: number; x: number; y: number } // x, y: between the two fingertips

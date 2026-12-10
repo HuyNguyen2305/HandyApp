@@ -5,9 +5,6 @@ import type { HandState } from '../hands/types';
 // What the screen says when a gesture is recognised, so the person knows the app saw it. Pointer moves say nothing: the dot shows them.
 export function labelFor(e: GestureEvent): string | null {
   switch (e.type) {
-    case 'choose': return 'Select';
-    case 'open': return 'Open';
-    case 'options': return 'More options';
     case 'drag': return e.phase === 'start' ? 'Drag' : null;
     case 'swipe': return { left: 'Previous file', right: 'Next file', up: 'Scroll up', down: 'Scroll down' }[e.dir];
     case 'scroll': return 'Scroll';
@@ -15,7 +12,7 @@ export function labelFor(e: GestureEvent): string | null {
     case 'pan': return 'Move';
     case 'fullscreen': return e.on === 'toggle' ? 'Full screen on / off' : e.on ? 'Full screen' : 'Exit full screen';
     case 'playpause': return 'Play / pause';
-    case 'confirm': return 'Confirm';
+    case 'confirm': return 'Click';
     case 'volume': return e.delta > 0 ? 'Volume up' : 'Volume down';
     case 'sidebar': return 'File bar';
     default: return null;

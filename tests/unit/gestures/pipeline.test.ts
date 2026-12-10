@@ -43,10 +43,18 @@ it.each([30, 20])('a normal swipe at %i frames per second is recognised through 
   expect(ev).toEqual([{ type: 'swipe', hand: 'right', dir: 'right' }]);
 });
 
-// Found 2026-12-10: the thumb closing onto the finger moved the pinch point enough to count as a drag, so a tap never clicked.
-it.each([30, 15])('a pinch tap at %i frames per second clicks once and is not a drag', (fps) => {
+// Found 2026-12-10: the thumb closing onto the finger moved the pinch point enough to count as a drag. A pinch no longer clicks
+// (the user moved clicking to the thumbs up), but a pinch that does not move must still not drag.
+it.each([30, 15])('a pinch tap at %i frames per second does nothing: not a click, not a drag', (fps) => {
   const ev = chain(fps, (t) => (t < 1000 ? point() : t < 1200 ? pinch(0) : pinch(1)), 2500);
-  expect(types(ev)).toEqual(['choose']);
+  expect(types(ev)).toEqual([]);
+});
+
+// The user, 2026-12-10: "pointer to thumbs up becomes the mouse and chooses the item". The fingers change shape in about 0.1 s.
+const lerp = (a: Landmark[], b: Landmark[], k: number) => a.map((p, i) => ({ x: p.x + (b[i].x - p.x) * k, y: p.y + (b[i].y - p.y) * k, z: 0 }));
+it('pointing, then turning the hand into a thumbs up and lowering it, clicks once and does not zoom', () => {
+  const ev = chain(30, (t) => (t < 1000 ? point() : t < 1100 ? lerp(point(), thumbUp(), (t - 1000) / 100) : t < 1500 ? thumbUp() : fist()), 2500);
+  expect(types(ev)).toEqual(['confirm']);
 });
 
 // Found 2026-12-10: while an open hand closed, the fingers still read as open, the pinch recognizer took the hand and kept it,
@@ -118,10 +126,6 @@ describe('every gesture works again and again, at a normal pace', () => {
     const ev = chain(30, (t) => openPalm({ x: t < 600 ? 0.3 : x(t - 600) }), 600 + 2100 - 1);
     expect(ev.filter((e) => e.type === 'swipe').map((e) => (e as { dir: string }).dir)).toEqual(['right', 'right', 'right']);
   });
-  it('three pinch taps, 0.6 s apart, are three clicks', () => {
-    const ev = chain(30, (t) => (t < 600 ? point() : cycle(t - 600, 600) < 150 ? pinch(0) : pinch(1)), 600 + 1800);
-    expect(count(ev, 'choose')).toBe(3);
-  });
   it('three quick thumbs up, 0.8 s apart, are three confirms', () => {
     const ev = chain(30, (t) => (t < 600 ? fist() : cycle(t - 600, 800) < 300 ? thumbUp() : fist()), 600 + 2400);
     expect(count(ev, 'confirm')).toBe(3);
@@ -146,17 +150,6 @@ describe('every gesture works again and again, at a normal pace', () => {
   });
 });
 
-describe('a pinch clicks as soon as the fingers part', () => {
-  it('within 0.1 s of letting go, without waiting to see whether a second pinch follows', () => {
-    const at = firstAt(30, (t) => (t < 1000 ? point() : t < 1200 ? pinch(0) : pinch(1)), 'choose', 2000);
-    expect(at).not.toBeNull();
-    expect(at! - 1200).toBeLessThanOrEqual(100);
-  });
-  it('a double pinch is a click and then an open, like a mouse double click', () => {
-    const ev = chain(30, (t) => (t < 1000 ? point() : t < 1150 ? pinch(0) : t < 1300 ? pinch(1) : t < 1450 ? pinch(0) : pinch(1)), 2500);
-    expect(types(ev)).toEqual(['choose', 'open']);
-  });
-});
 
 // The user, 2026-12-10: "the two-finger expand and contract motions become one smooth expand and contract to adjust the zoom".
 describe('zoom follows the hand smoothly, both ways', () => {

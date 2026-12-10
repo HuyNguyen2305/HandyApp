@@ -24,8 +24,10 @@ test('swipes change the file; pointing highlights Next and choosing presses it',
   await send(page, { type: 'pointer', hand: 'right', ...at });
   await expect(page.getByTestId('gesture-dot')).toBeVisible();
   await expect(page.getByTestId('gesture-ring')).toBeVisible();
-  await send(page, { type: 'choose', hand: 'right', ...at });
-  await expect(footer).toContainText('2 / 3');
-  await send(page, { type: 'pointer-lost', hand: 'right' });
+  await page.waitForTimeout(400); // rest on it, so it counts as pointed at
+  await send(page, { type: 'pointer', hand: 'right', ...at });
+  await send(page, { type: 'pointer-lost', hand: 'right' }); // the hand turns into a thumbs up
   await expect(page.getByTestId('gesture-dot')).toHaveCount(0);
+  await send(page, { type: 'confirm' });
+  await expect(footer).toContainText('2 / 3');
 });

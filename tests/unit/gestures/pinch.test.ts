@@ -10,30 +10,11 @@ const types = (ev: GestureEvent[]) => ev.map((e) => e.type);
 const setup = () => { const r = pinchRecognizer(), f = frames(); return { r, f, feed: (fr: Parameters<typeof r.update>[0]) => r.update(fr).events }; };
 
 describe('pinch recognizer', () => {
-  // Changed 2026-12-10 ("real time, no delay"): the click no longer waits 0.35 s to see whether a second pinch follows.
-  it('a single pinch chooses the moment it is released, once', () => {
+  // The user, 2026-12-10: clicking is a thumbs up now; a pinch only drags, and open and "more options" are gone.
+  it('a pinch that does not move does nothing: no click, open or options, even held 3 s', () => {
     const { f, feed } = setup();
-    run(f, 0, 300, at(0), feed);
-    expect(types(run(f, 333, 333, at(1), feed))).toContain('choose');
-    expect(types(run(f, 366, 1000, at(1), feed))).not.toContain('choose');
-  });
-
-  it('two pinches within 0.35 s make a choose and then an open, like a mouse double click', () => {
-    const { f, feed } = setup();
-    const all = [
-      ...run(f, 0, 200, at(0), feed), ...run(f, 233, 333, at(1), feed),
-      ...run(f, 366, 500, at(0), feed), ...run(f, 533, 1500, at(1), feed),
-    ];
-    expect(types(all).filter((t) => t === 'choose' || t === 'open')).toEqual(['choose', 'open']);
-  });
-
-  it('held still for 3 s makes one options, and the release then makes no choose', () => {
-    const { f, feed } = setup();
-    const held = run(f, 0, 3200, at(0), feed);
-    expect(types(held).filter((t) => t === 'options')).toHaveLength(1);
-    const after = run(f, 3233, 4200, at(1), feed);
-    expect(types(after)).not.toContain('choose');
-    expect(types(after)).not.toContain('open');
+    const ev = [...run(f, 0, 200, at(0), feed), ...run(f, 233, 600, at(1), feed), ...run(f, 633, 4000, at(0), feed), ...run(f, 4033, 4500, at(1), feed)];
+    expect(types(ev).filter((t) => t !== 'pointer' && t !== 'pointer-lost')).toEqual([]);
   });
 
   it('held and moved is a drag: start, moves, end on release, no choose', () => {
@@ -66,32 +47,12 @@ describe('pinch recognizer', () => {
     expect(long.filter((e) => e.type === 'drag' && e.phase === 'end')).toHaveLength(1);
   });
 
-  it('a hand that vanishes after options fired makes no further choose, open or drag', () => {
-    const { f, feed } = setup();
-    run(f, 0, 3200, at(0), feed);
-    const after = run(f, 3233, 5000, gone, feed);
-    for (const t of ['choose', 'open', 'drag']) expect(types(after)).not.toContain(t);
-  });
-
   it('keeps the pointer on the pinch point while pinching, and says pointer-lost when it ends', () => {
     const { f, feed } = setup();
     const down = run(f, 0, 100, at(0, 0.3), feed);
     expect(down.filter((e) => e.type === 'pointer').length).toBeGreaterThan(0);
     const end = run(f, 133, 1000, gone, feed);
     expect(types(end)).toContain('pointer-lost');
-  });
-
-  it('a second pinch far from the first is a new press: the first is chosen, no open', () => {
-    const { f, feed } = setup();
-    const ev = [
-      ...run(f, 0, 200, at(0, 0.3), feed), ...run(f, 233, 300, at(1, 0.3), feed),
-      ...run(f, 333, 600, at(0, 0.7), feed), ...run(f, 633, 1500, at(1, 0.7), feed),
-    ];
-    expect(types(ev)).not.toContain('open');
-    const chosen = ev.filter((e) => e.type === 'choose') as { x: number }[];
-    expect(chosen).toHaveLength(2);
-    expect(chosen[0].x).toBeLessThan(0.45);
-    expect(chosen[1].x).toBeGreaterThan(0.55);
   });
 
   it('keeps pinch positions inside 0..1 at the frame edge', () => {
@@ -101,14 +62,13 @@ describe('pinch recognizer', () => {
     expect(Math.max(...ev.map((e) => e.x))).toBeLessThanOrEqual(1);
   });
 
-  it('keeps the two hands apart: one drags while the other chooses', () => {
+  it('keeps the two hands apart: one drags while the other only pinches', () => {
     const { f, feed } = setup();
     const two = (t: number) => [
       { side: 'right' as const, landmarks: pinch(0, { x: 0.7 + Math.min(0.1, t / 3000), y: 0.6 }) },
       { side: 'left' as const, landmarks: pinch(t < 300 ? 0 : 1, { x: 0.2, y: 0.6 }) },
     ];
     const ev = run(f, 0, 1200, two, feed);
-    expect(ev.filter((e) => e.type === 'choose')).toEqual([expect.objectContaining({ hand: 'left' })]);
     expect(ev.some((e) => e.type === 'drag' && e.hand === 'right' && e.phase === 'start')).toBe(true);
     expect(ev.some((e) => e.type === 'drag' && e.hand === 'left')).toBe(false);
   });

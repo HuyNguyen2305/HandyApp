@@ -83,6 +83,23 @@ describe('dispatcher', () => {
       expect(click).toHaveBeenCalledTimes(1);
     });
 
+    it('forgets the button once the pointer has rested on nothing', () => {
+      const { dispatch, button, plain, under } = setup();
+      const click = vi.fn();
+      button.addEventListener('click', click);
+      under(button);
+      dispatch(pointer());
+      now += 400;
+      dispatch(pointer());
+      under(plain);
+      dispatch(pointer(0.9, 0.5));
+      now += 400;
+      dispatch(pointer(0.9, 0.5));
+      dispatch({ type: 'pointer-lost', hand: 'right' });
+      dispatch({ type: 'confirm' });
+      expect(click).not.toHaveBeenCalled();
+    });
+
     it('does not press a button the finger only swept across', () => {
       const { dispatch, button, plain, under } = setup();
       const click = vi.fn();
@@ -97,7 +114,8 @@ describe('dispatcher', () => {
       expect(click).not.toHaveBeenCalled();
     });
 
-    it('forgets what was pointed at after 3 seconds', () => {
+    // The thumbs up is the click now (the user, 2026-12-10): it must press what the pointer was just on, not something from seconds ago.
+    it('forgets what was pointed at after 1.5 seconds', () => {
       const { dispatch, button, under } = setup();
       const click = vi.fn();
       button.addEventListener('click', click);
@@ -106,7 +124,7 @@ describe('dispatcher', () => {
       now += 400;
       dispatch(pointer());
       dispatch({ type: 'pointer-lost', hand: 'right' });
-      now += 3500;
+      now += 1600;
       dispatch({ type: 'confirm' });
       expect(click).not.toHaveBeenCalled();
     });
@@ -184,28 +202,6 @@ describe('dispatcher', () => {
     dispatch(pointer());
     dispatch({ type: 'pointer-lost', hand: 'left' });
     expect(layer).toHaveBeenLastCalledWith({ x: 0.5, y: 0.5, hand: 'right' }, null);
-  });
-
-  it('choose clicks the button under the point; over plain content it does nothing', () => {
-    const { dispatch, button, plain, under } = setup();
-    const click = vi.fn();
-    button.addEventListener('click', click);
-    under(button);
-    dispatch({ type: 'choose', hand: 'right', x: 0.5, y: 0.5 });
-    expect(click).toHaveBeenCalledTimes(1);
-    under(plain);
-    dispatch({ type: 'choose', hand: 'right', x: 0.5, y: 0.5 });
-    expect(click).toHaveBeenCalledTimes(1);
-  });
-
-  it('open clicks and double-clicks the target; options opens its context menu', () => {
-    const { dispatch, button, under } = setup();
-    const seen: string[] = [];
-    for (const t of ['click', 'dblclick', 'contextmenu']) button.addEventListener(t, () => seen.push(t));
-    under(button);
-    dispatch({ type: 'open', hand: 'right', x: 0.5, y: 0.5 });
-    dispatch({ type: 'options', hand: 'right', x: 0.5, y: 0.5 });
-    expect(seen).toEqual(['dblclick', 'contextmenu']); // the click already came with the first pinch (review 2026-12-10: no second click)
   });
 
   it('dragging over the viewer scrubs: 0.3 of the way from item 2 of 10 goes to 5', () => {

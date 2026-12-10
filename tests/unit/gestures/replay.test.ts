@@ -17,7 +17,7 @@ function replay(name: string, ms: number, after = 1000): GestureEvent[] {
   return out;
 }
 const types = (ev: GestureEvent[]) => new Set(ev.map((e) => e.type));
-const NOISE = ['choose', 'open', 'options', 'drag', 'swipe', 'zoom', 'pan', 'playpause', 'fullscreen', 'confirm', 'volume', 'sidebar'] as const;
+const NOISE = ['drag', 'swipe', 'zoom', 'pan', 'playpause', 'fullscreen', 'confirm', 'volume', 'sidebar'] as const;
 const noneOf = (ev: GestureEvent[], ...bad: readonly string[]) => bad.filter((b) => types(ev).has(b as GestureEvent['type']));
 
 describe('captured real poses', () => {
@@ -36,15 +36,14 @@ describe('captured real poses', () => {
     expect(noneOf(ev, 'pointer', ...NOISE)).toEqual([]);
   });
 
-  it.skipIf(!has('pinch'))('a pinch held 0.5 s then let go becomes one choose', () => {
+  it.skipIf(!has('pinch'))('a pinch held 0.5 s then let go does nothing (clicking is a thumbs up)', () => {
     const ev = replay('pinch', 500);
-    expect(ev.filter((e) => e.type === 'choose')).toHaveLength(1);
-    expect(noneOf(ev, 'open', 'zoom', 'playpause', 'fullscreen')).toEqual([]);
+    expect(noneOf(ev, ...NOISE)).toEqual([]);
   });
 
   it.skipIf(!has('thumb-up'))('a thumb up held 0.4 s then lowered becomes one confirm', () => {
     const ev = replay('thumb-up', 400);
     expect(ev.filter((e) => e.type === 'confirm')).toHaveLength(1);
-    expect(noneOf(ev, 'choose', 'volume', 'sidebar', 'fullscreen')).toEqual([]);
+    expect(noneOf(ev, 'volume', 'sidebar', 'fullscreen')).toEqual([]);
   });
 });
