@@ -89,7 +89,7 @@ export function createTracker(deps: TrackerDeps = realDeps): Tracker {
     worker.onerror = (e) => fail(e.message);
     const video = deps.createVideo();
     video.srcObject = stream;
-    await video.play();
+    try { await video.play(); } catch (e) { if (my === gen) fail((e as Error).message); return; }
     if (my !== gen) return;
     current.video = video;
     const onFrame = async () => {
@@ -110,10 +110,12 @@ export function createTracker(deps: TrackerDeps = realDeps): Tracker {
       if (status === 'running') return Promise.resolve();
       const my = ++gen;
       setStatus('starting');
-      starting = run(opts, my).finally(() => { starting = null; });
-      return starting;
+      const p: Promise<void> = run(opts, my)
+        .catch((e) => { if (my === gen) fail((e as Error).message); }) // anything unexpected ends in 'error', never a stuck 'starting'
+        .finally(() => { if (starting === p) starting = null; });
+      return starting = p;
     },
-    stop() { gen++; teardown(); if (status !== 'idle') setStatus('idle'); },
+    stop() { gen++; starting = null; teardown(); if (status !== 'idle') setStatus('idle'); }, // a start() after this begins a fresh run
     setReach(r) { reach = r; },
     onFrame(fn) { frameSubs.add(fn); return () => frameSubs.delete(fn); },
     onStatus(fn) { statusSubs.add(fn); return () => statusSubs.delete(fn); },

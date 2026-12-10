@@ -21,6 +21,15 @@ const flat = (lm: Landmark[]) => lm.flatMap((p) => [p.x, p.y, p.z]);
 const unflat = (v: number[]): Landmark[] => Array.from({ length: v.length / 3 }, (_, i) => ({ x: v[i * 3], y: v[i * 3 + 1], z: v[i * 3 + 2] }));
 const palmWidth = (lm: Landmark[]) => Math.hypot(lm[5].x - lm[17].x, lm[5].y - lm[17].y);
 
+// One hand: MediaPipe's label can flip for a frame, so a hand that is still where a tracked hand just was keeps that hand's side.
+function sideOfSingle(h: { label: 'Left' | 'Right'; landmarks: Landmark[] }, slots: Partial<Record<'left' | 'right', Slot>>): 'left' | 'right' {
+  for (const side of ['left', 'right'] as const) {
+    const s = slots[side];
+    if (s && Math.hypot(s.x[0] - h.landmarks[0].x, s.x[1] - h.landmarks[0].y) < 0.15) return side;
+  }
+  return h.label === 'Left' ? 'right' : 'left';
+}
+
 export function createHandModel() {
   let slots: Partial<Record<'left' | 'right', Slot>> = {};
   return {
@@ -33,7 +42,7 @@ export function createHandModel() {
       // With two hands its labels are not reliable (it can call both Left), so position decides.
       const sided = seen.length === 2
         ? [...seen].sort((a, b) => a.landmarks[0].x - b.landmarks[0].x).map((h, i) => ({ h, side: (i === 0 ? 'left' : 'right') as 'left' | 'right' })) // shortcut: crossed hands swap sides
-        : seen.map((h) => ({ h, side: (h.label === 'Left' ? 'right' : 'left') as 'left' | 'right' }));
+        : seen.map((h) => ({ h, side: sideOfSingle(h, slots) }));
       const next: typeof slots = {};
       const out = sided.map(({ h, side }) => {
         const slot = smooth(slots[side], time, flat(h.landmarks));

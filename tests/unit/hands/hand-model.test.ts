@@ -52,4 +52,14 @@ describe('hand model', () => {
     m.update([], 5 * 33, 0);
     expect(m.update([raw('Left', 0.7)], 6 * 33, 0)[0].landmarks[0].x).toBeCloseTo(0.3, 3);
   });
+  it('a single hand keeps its side when MediaPipe flips its label for one frame', () => {
+    const m = createHandModel();
+    for (let i = 0; i < 5; i++) m.update([raw('Right', 0.3)], i * 33, 0);
+    expect(m.update([raw('Left', 0.3)], 5 * 33, 0)[0].side).toBe('left');
+  });
+  it('a single hand far from the previous one takes its side from the label', () => {
+    const m = createHandModel();
+    for (let i = 0; i < 5; i++) m.update([raw('Right', 0.3)], i * 33, 0);
+    expect(m.update([raw('Left', 0.8)], 5 * 33, 0)[0].side).toBe('right');
+  });
 });

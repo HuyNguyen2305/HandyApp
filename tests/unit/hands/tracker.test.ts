@@ -19,7 +19,7 @@ class FakeWorker {
   emit(data: unknown) { this.onmessage?.({ data }); }
 }
 
-function setup(opts: { media?: () => Promise<unknown>; init?: (w: FakeWorker) => void } = {}) {
+function setup(opts: { media?: () => Promise<unknown>; init?: (w: FakeWorker) => void; play?: () => Promise<void> } = {}) {
   const tracks: FakeTrack[] = [];
   const workers: FakeWorker[] = [];
   let frameCb: (() => void) | null = null;
@@ -27,7 +27,7 @@ function setup(opts: { media?: () => Promise<unknown>; init?: (w: FakeWorker) =>
   const deps = {
     getUserMedia: media,
     createWorker: () => { const w = new FakeWorker(opts.init ?? ((x) => x.emit({ type: 'ready' }))); workers.push(w); return w; },
-    createVideo: () => ({ srcObject: null, videoWidth: 640, videoHeight: 480, play: async () => {}, requestVideoFrameCallback: (cb: () => void) => { frameCb = cb; return 1; }, cancelVideoFrameCallback: () => { frameCb = null; } }),
+    createVideo: () => ({ srcObject: null, videoWidth: 640, videoHeight: 480, play: opts.play ?? (async () => {}), requestVideoFrameCallback: (cb: () => void) => { frameCb = cb; return 1; }, cancelVideoFrameCallback: () => { frameCb = null; } }),
     grab: async () => ({ close() {} }) as ImageBitmap,
     now: () => 0,
   } as unknown as TrackerDeps;
@@ -117,6 +117,27 @@ describe('tracker', () => {
     await tracker.start(opts);
     tracks[0].end();
     expect(statuses.at(-1)).toBe('error');
+    expect(workers[0].terminated).toBe(true);
+  });
+  it('start right after stop begins a fresh run instead of returning the cancelled one', async () => {
+    const resolvers: ((s: unknown) => void)[] = [];
+    const tracks: FakeTrack[] = [];
+    const { tracker, media, statuses } = setup({ media: () => new Promise((r) => { resolvers.push(r); }) });
+    const first = tracker.start(opts);
+    tracker.stop();
+    const second = tracker.start(opts);
+    expect(media).toHaveBeenCalledTimes(2);
+    for (const r of resolvers) { const t = new FakeTrack(); tracks.push(t); r({ getTracks: () => [t], getVideoTracks: () => [t] }); }
+    await Promise.all([first, second]);
+    expect(statuses.at(-1)).toBe('running');
+    expect(tracks[0].readyState).toBe('ended');
+    expect(tracks[1].readyState).toBe('live');
+  });
+  it('a video that cannot play sets error, stops the camera and the worker, and start still resolves', async () => {
+    const { tracker, tracks, workers, statuses } = setup({ play: async () => { throw new Error('interrupted'); } });
+    await expect(tracker.start(opts)).resolves.toBeUndefined();
+    expect(statuses.at(-1)).toBe('error');
+    expect(tracks.every((t) => t.readyState === 'ended')).toBe(true);
     expect(workers[0].terminated).toBe(true);
   });
 });
