@@ -1,3 +1,4 @@
+import { createGestureEngine } from '../../../src/gestures/engine';
 import { spreadRecognizer, twoFistZoomRecognizer } from '../../../src/gestures/spread';
 import type { GestureEvent, Recognizer } from '../../../src/gestures/types';
 import type { Landmark } from '../../../src/hands/types';
@@ -45,6 +46,23 @@ describe('two-finger spread zoom', () => {
     expect(product(ev)).toBe(1);
   });
 
+  it('finger wobble while scrolling is not a zoom, and the scroll still comes through', () => {
+    const engine = createGestureEngine(), f = frames();
+    const ev = run(f, 0, 1500, (t) => [{ side: 'right', landmarks: spaced(0.4 + 0.03 * Math.sin(t / 40), { y: 0.3 + 0.4 * (t / 1500) }) }], (fr) => engine.update(fr));
+    expect(ev.filter((e) => e.type === 'zoom')).toEqual([]);
+    expect(ev.filter((e) => e.type === 'scroll').length).toBeGreaterThan(3);
+  });
+
+  it('a first spread from almost touching fingers is one bounded step, not a jump to the maximum', () => {
+    const a = one(spreadRecognizer());
+    const lms = [spaced(0.02), spaced(0.02), spaced(0.4)];
+    const ev = lms.flatMap((landmarks, i) => a.feed(a.f.at(i * 33, [{ side: 'right', landmarks }])));
+    const zooms = ev.filter((e) => e.type === 'zoom') as { factor: number }[];
+    expect(zooms).toHaveLength(1);
+    expect(zooms[0].factor).toBeGreaterThan(1);
+    expect(zooms[0].factor).toBeLessThanOrEqual(2);
+  });
+
   it('a pinch, an open palm and a fist do not zoom', () => {
     for (const make of [() => pinch(0.3), () => openPalm(), () => fist()]) {
       const a = one(spreadRecognizer());
@@ -66,6 +84,15 @@ describe('two-fist zoom', () => {
     const out = run(b.f, 0, 1000, (t) => fists(0.6 - 0.3 * (t / 1000)), b.feed);
     expect(product(out)).toBeGreaterThan(0.4);
     expect(product(out)).toBeLessThan(0.6);
+  });
+
+  it('after two fists zoom and one is let go, the other fist left still does not play or pause', () => {
+    const engine = createGestureEngine(), f = frames();
+    const feed = (fr: Parameters<typeof engine.update>[0]) => engine.update(fr);
+    run(f, 0, 600, (t) => fists(0.3 + 0.1 * (t / 600)), feed);
+    const left = () => [fists(0.4)[0]];
+    const ev = run(f, 633, 4000, left, feed);
+    expect(ev.filter((e) => e.type === 'playpause')).toEqual([]);
   });
 
   it('a fist and an open palm do not zoom', () => {

@@ -7,10 +7,11 @@ const TARGET = 'button:not(:disabled), a[href], [data-gesture-target]';
 
 export type DispatchDeps = {
   handle(): ViewerHandle | null;
+  fullscreen(on: boolean): void;
   layer(pointer: { x: number; y: number; hand: Side } | null, highlight: DOMRect | null): void;
 };
 
-export function createDispatcher({ handle, layer }: DispatchDeps): (e: GestureEvent) => void {
+export function createDispatcher({ handle, layer, fullscreen }: DispatchDeps): (e: GestureEvent) => void {
   let pointing: { hand: Side; target: Element | null } | null = null;
   let before: Element | null = null; // the target one pointer event ago: the hand may have left it by the time a drag is recognised
   let scrub: { index: number; count: number } | null = null;
@@ -30,6 +31,7 @@ export function createDispatcher({ handle, layer }: DispatchDeps): (e: GestureEv
       case 'pointer-lost':
         if (pointing?.hand === e.hand) { pointing = null; before = null; layer(null, null); }
         break;
+      case 'fullscreen': fullscreen(e.on); break;
       case 'playpause': h?.playPause?.(); break;
       case 'pan': h?.pan?.(e.dx * PAN_GAIN, e.dy * PAN_GAIN); break;
       case 'zoom': h?.zoom(e.factor); break;

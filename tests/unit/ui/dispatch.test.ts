@@ -9,13 +9,14 @@ function setup(index = 2, count = 10) {
     next: vi.fn(), prev: vi.fn(), goTo: vi.fn(), zoom: vi.fn(), targets: () => [], onChange: () => () => {}, destroy: vi.fn(), scroll: vi.fn(), pan: vi.fn(), playPause: vi.fn(),
   } satisfies ViewerHandle;
   const layer = vi.fn();
-  const dispatch = createDispatcher({ handle: () => handle, layer });
+  const fullscreen = vi.fn();
+  const dispatch = createDispatcher({ handle: () => handle, layer, fullscreen });
   const button = document.createElement('button');
   button.getBoundingClientRect = () => rect;
   const plain = document.createElement('div');
   document.body.append(button, plain);
   const under = (el: Element | null) => { document.elementFromPoint = vi.fn(() => el); };
-  return { handle, layer, dispatch, button, plain, under };
+  return { handle, layer, fullscreen, dispatch, button, plain, under };
 }
 const pointer = (x = 0.5, y = 0.5): GestureEvent => ({ type: 'pointer', hand: 'right', x, y });
 
@@ -47,6 +48,13 @@ describe('dispatcher', () => {
     expect(handle.pan).toHaveBeenCalledWith(0.1, -0.02);
   });
 
+  it('fullscreen events turn full screen on or off', () => {
+    const { fullscreen, dispatch } = setup();
+    dispatch({ type: 'fullscreen', on: true });
+    dispatch({ type: 'fullscreen', on: false });
+    expect(fullscreen.mock.calls).toEqual([[true], [false]]);
+  });
+
   it('playpause plays or pauses the viewer', () => {
     const { handle, dispatch } = setup();
     dispatch({ type: 'playpause' });
@@ -66,7 +74,7 @@ describe('dispatcher', () => {
   });
 
   it('swipes do nothing with no viewer open', () => {
-    const dispatch = createDispatcher({ handle: () => null, layer: vi.fn() });
+    const dispatch = createDispatcher({ handle: () => null, layer: vi.fn(), fullscreen: vi.fn() });
     expect(() => dispatch({ type: 'swipe', hand: 'left', dir: 'left' })).not.toThrow();
   });
 

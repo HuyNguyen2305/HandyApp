@@ -39,6 +39,7 @@ export function App() {
   // A slow read must not undo a change the user already made.
   useEffect(() => { void loadProfile().then((p) => { if (!touched.current) setProfile(p); }).catch(() => {}); }, []);
   const [fs, setFs] = useState(false);
+  const [appFull, setAppFull] = useState(false); // the window-filling fallback, for when the browser refuses real full screen
   const [, tick] = useState(0);
   const host = useRef<HTMLDivElement>(null);
   const [pasting, setPasting] = useState(false);
@@ -60,10 +61,20 @@ export function App() {
   useEffect(() => handle?.onChange(() => tick((n) => n + 1)), [handle]);
   useEffect(() => onFullscreenChange(setFs), []);
 
-  const toggleFullscreen = useCallback(() => {
-    if (document.fullscreenElement) void exitFullscreen().catch(() => {});
-    else if (host.current) void enterFullscreen(host.current).catch(() => {}); // browser may refuse; stay in the normal layout
+  // A hand gesture is not a click, so the browser may refuse real full screen; then the app fills the window itself.
+  const appFullRef = useRef(false);
+  appFullRef.current = appFull;
+  const setFullscreen = useCallback((on: boolean) => {
+    if (!on) { setAppFull(false); void exitFullscreen().catch(() => {}); return; }
+    if (host.current) void enterFullscreen(host.current).catch(() => setAppFull(true));
   }, []);
+  const toggleFullscreen = useCallback(() => setFullscreen(!(document.fullscreenElement || appFullRef.current)), [setFullscreen]);
+  useEffect(() => {
+    if (!appFull) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setAppFull(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [appFull]);
   useKeyboard(handle, toggleFullscreen);
 
   // Gestures: camera frames -> engine -> dispatcher. Off by default; turning it off ends the camera.
@@ -73,7 +84,7 @@ export function App() {
   settingsOpen.current = settings;
   const gesturesNow = useRef(profile.gestures);
   gesturesNow.current = profile.gestures;
-  const dispatch = useMemo(() => createDispatcher({ handle: () => handleRef.current, layer: aim.set }), [aim]);
+  const dispatch = useMemo(() => createDispatcher({ handle: () => handleRef.current, layer: aim.set, fullscreen: setFullscreen }), [aim, setFullscreen]);
   if (import.meta.env.MODE === 'e2e') (window as unknown as { __dispatch: typeof dispatch }).__dispatch = dispatch; // test hook; absent from production builds
   const reach = profile.reach[profile.view];
   useEffect(() => tracker.setReach(reach), [tracker, reach]);
@@ -99,7 +110,7 @@ export function App() {
     <>{toast}{dialog}{panel}
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
-        {!fs && (
+        {!(fs || appFull) && (
           <Sidebar
             items={items}
             selectedId={selected.id}
@@ -114,7 +125,7 @@ export function App() {
         )}
         <ViewerHost ref={host} item={selected} onHandle={setHandle} overlay={<AimLayer aim={aim} />} />
       </div>
-      {!fs && <Footer position={handle?.position() ?? null} onPrev={() => handle?.prev()} onNext={() => handle?.next()} onFullscreen={toggleFullscreen} />}
+      {!(fs || appFull) && <Footer position={handle?.position() ?? null} onPrev={() => handle?.prev()} onNext={() => handle?.next()} onFullscreen={toggleFullscreen} />}
     </div>
     </>
   );

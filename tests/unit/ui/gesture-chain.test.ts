@@ -11,7 +11,7 @@ function drag(over: 'button' | 'plain') {
   const button = document.createElement('button'), plain = document.createElement('div');
   document.body.append(button, plain);
   document.elementFromPoint = vi.fn(() => (over === 'button' ? button : plain));
-  const engine = createGestureEngine(), dispatch = createDispatcher({ handle: () => handle, layer: () => {} }), f = frames();
+  const engine = createGestureEngine(), dispatch = createDispatcher({ handle: () => handle, layer: () => {}, fullscreen: () => {} }), f = frames();
   const feed = (fr: Parameters<typeof engine.update>[0]) => { const ev = engine.update(fr); ev.forEach(dispatch); return ev; };
   run(f, 0, 300, () => [{ side: 'right', landmarks: point({ x: 0.4, y: 0.6 }) }], feed);
   run(f, 333, 600, () => [{ side: 'right', landmarks: pinch(0, { x: 0.4, y: 0.6 }) }], feed);

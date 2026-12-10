@@ -50,7 +50,7 @@ async function youtube(box: HTMLElement, link: VideoLink, blocked: () => void): 
     time: () => yt.getCurrentTime?.() ?? 0,
     duration: () => yt.getDuration?.() ?? 0,
     seek: (t) => yt.seekTo(t, true),
-    playPause: () => (yt.getPlayerState?.() === 1 ? yt.pauseVideo?.() : yt.playVideo?.()), // 1 = playing
+    playPause: () => ([1, 3].includes(yt.getPlayerState?.()) ? yt.pauseVideo?.() : yt.playVideo?.()), // 1 = playing, 3 = buffering while playing
     listen: (fn) => { subs.add(fn); return () => subs.delete(fn); },
     destroy() { clearInterval(poll); stop(); },
   };

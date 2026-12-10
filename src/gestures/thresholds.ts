@@ -20,7 +20,9 @@ export const SCROLL_GAIN = 2; // list distance per fingertip distance, in screen
 export const SCROLL_DEADBAND = 0.002; // distance from the last scroll before a new one, ignores jitter
 
 // Zoom: index and middle spreading (one hand), or both fists moving apart.
-export const ZOOM_DEADBAND = 0.03; // change of the gap, as a ratio of the last zoom, before a new zoom
+export const ZOOM_DEADBAND = 0.03; // two fists: change of the wrist distance, as a ratio of the last zoom, before a new zoom
+export const ZOOM_STEP = 0.1; // two fingers: change of the fingertip gap in palm widths before a zoom; finger wobble is smaller than this
+export const ZOOM_MAX_STEP = 2; // one zoom event never scales by more than this (or less than its inverse)
 export const ZOOM_HOLD_S = 0.4; // after a zoom the hand stays claimed this long, so a pause does not turn into a scroll
 
 // Fist (all four fingers curled).
@@ -28,4 +30,6 @@ export const FIST_MOVE = 0.01; // distance from the last pan before a new one, i
 export const PAN_GAIN = 2; // content distance per hand distance, in view widths
 export const FIST_HOLD_S = 2; // a fist held still this long plays or pauses
 export const FIST_STILL_RADIUS = 0.03; // "still" = staying within this distance of where it stopped
-export const POSE_CHANGE_S = 0.5; // a fist counts as "just closed from a palm" if it was a palm this recently
+export const POSE_HOLD_S = 0.3; // fist-to-palm or palm-to-fist: the first pose must have been held this long...
+export const POSE_CHANGE_S = 0.5; // ...and the other pose must follow within this (also: a fist this soon after a palm counts as just closed)
+export const POSE_RUN_GAP_S = 0.15; // a flicker to another pose shorter than this does not end a held pose

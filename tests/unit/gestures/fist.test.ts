@@ -47,6 +47,17 @@ describe('fist recognizer: drag', () => {
   });
 });
 
+describe('fist recognizer: closing from a palm', () => {
+  it('drift while the hand closes does not pan, a real move afterwards does', () => {
+    const a = setup();
+    run(a.f, 0, 300, () => [{ side: 'right', landmarks: openPalm({ x: 0.5, y: 0.6 }) }], a.feed);
+    const closing = run(a.f, 333, 800, (t) => [{ side: 'right', landmarks: fist({ x: 0.5 + 0.02 * ((t - 333) / 467), y: 0.6 }) }], a.feed);
+    expect(pans(closing)).toEqual([]);
+    const moving = run(a.f, 833, 1500, (t) => [{ side: 'right', landmarks: fist({ x: 0.52 + 0.2 * Math.min(1, (t - 833) / 500), y: 0.6 }) }], a.feed);
+    expect(sum(moving).dx).toBeGreaterThan(0.1);
+  });
+});
+
 describe('fist recognizer: hold still to play or pause', () => {
   const still = (x = 0.5) => () => [{ side: 'right' as const, landmarks: fist({ x, y: 0.6 }) }];
   const count = (ev: GestureEvent[]) => ev.filter((e) => e.type === 'playpause').length;
@@ -70,6 +81,16 @@ describe('fist recognizer: hold still to play or pause', () => {
     expect(count(run(a.f, 0, 6000, still(), a.feed))).toBe(1);
   });
 
+  it('one lost frame does not make a held fist toggle a second time', () => {
+    const a = setup();
+    const ev = [
+      ...run(a.f, 0, 2100, still(), a.feed),
+      ...a.feed(a.f.at(2133, [])),
+      ...run(a.f, 2167, 5000, still(), a.feed),
+    ];
+    expect(count(ev)).toBe(1);
+  });
+
   it('a fist that just closed from an open palm does not pause until it has moved and held still', () => {
     const a = setup();
     const palm = () => [{ side: 'right' as const, landmarks: openPalm({ x: 0.5, y: 0.6 }) }];
@@ -77,5 +98,43 @@ describe('fist recognizer: hold still to play or pause', () => {
     expect(count(run(a.f, 333, 4000, still(), a.feed))).toBe(0);
     run(a.f, 4033, 4100, still(0.7), a.feed); // moved
     expect(count(run(a.f, 4133, 6300, still(0.7), a.feed))).toBe(1);
+  });
+});
+
+describe('fist recognizer: full screen by changing hand', () => {
+  const pose = (make: typeof fist | typeof openPalm | typeof point) => () => [{ side: 'right' as const, landmarks: make({ x: 0.5, y: 0.6 }) }];
+  const fs = (ev: GestureEvent[]) => ev.filter((e) => e.type === 'fullscreen').map((e) => (e as { on: boolean }).on);
+
+  it('a fist held 0.4 s, then an open palm within 0.5 s, turns full screen on, once', () => {
+    const a = setup();
+    const ev = [...run(a.f, 0, 400, pose(fist), a.feed), ...run(a.f, 433, 3000, pose(openPalm), a.feed)];
+    expect(fs(ev)).toEqual([true]);
+  });
+
+  it('an open palm held 0.4 s, then a fist within 0.5 s, turns full screen off, once', () => {
+    const a = setup();
+    const ev = [...run(a.f, 0, 400, pose(openPalm), a.feed), ...run(a.f, 433, 3000, pose(fist), a.feed)];
+    expect(fs(ev)).toEqual([false]);
+  });
+
+  it('a palm that was never a fist, or a fist that was never a palm, does nothing', () => {
+    const a = setup(), b = setup();
+    expect(fs(run(a.f, 0, 2000, pose(openPalm), a.feed))).toEqual([]);
+    expect(fs(run(b.f, 0, 2000, pose(fist), b.feed))).toEqual([]);
+  });
+
+  it('a change that takes longer than 0.5 s, or that follows a pose held under 0.3 s, does nothing', () => {
+    const slow = setup();
+    const ev = [...run(slow.f, 0, 500, pose(fist), slow.feed), ...run(slow.f, 533, 1300, pose(point), slow.feed), ...run(slow.f, 1333, 2000, pose(openPalm), slow.feed)];
+    expect(fs(ev)).toEqual([]);
+    const brief = setup();
+    const ev2 = [...run(brief.f, 0, 150, pose(fist), brief.feed), ...run(brief.f, 183, 1500, pose(openPalm), brief.feed)];
+    expect(fs(ev2)).toEqual([]);
+  });
+
+  it('toggling on and then off again works', () => {
+    const a = setup();
+    const ev = [...run(a.f, 0, 400, pose(fist), a.feed), ...run(a.f, 433, 1000, pose(openPalm), a.feed), ...run(a.f, 1033, 2000, pose(fist), a.feed)];
+    expect(fs(ev)).toEqual([true, false]);
   });
 });
