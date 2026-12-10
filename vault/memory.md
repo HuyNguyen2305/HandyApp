@@ -145,3 +145,9 @@ Key types:
 - **The hand relaxing is not a gesture (the user's rule):** after a zoom or full-screen change, the opposite motion is ignored until the hand changes shape or leaves the camera. A timer cannot tell "spread, look, relax" from "spread, look, zoom out on purpose"; only a change of shape can. Recognizers keep a direction per engagement (`dir`/`way` in spread.ts) or a `spent` flag on a pose run (fist.ts).
 - **Review fixes:** play/pause no longer also turns full screen on when the fist opens; detection falls back to the CPU if the GPU fails mid-session (`hands/detector.ts`); the camera frame count re-arms its callback before grabbing and ignores gaps over 1 s.
 - **Not reproduced:** the reviewer's worry that the lighter smoothing makes a half-closed pinch flicker; a test with a trembling half-pinch passes.
+
+## Fourth try (2026-12-10): "it only works the first time; real time, no delay; zoom one smooth expand and contract"
+
+- **Why repeats failed:** the 1 s pause (the user's earlier idea) blocked a second swipe, click or confirm within 1 s; a fist made from an open hand never played/paused; full screen could only be left by lowering the hand. Repeat tests in `pipeline.test.ts` ("every gesture works again and again") pin all of it.
+- **Now:** no pause; swipe cooldown only for the other direction; click on release (0 ms; a double pinch is click then open); fist to palm toggles full screen; any still fist plays/pauses after 2 s.
+- **Smooth zoom:** slop ZOOM_STEP 0.1 to start, then ZOOM_FOLLOW 0.03 palm widths per step, at most ZOOM_MAX_STEP 1.15x per frame with the rest carried over. The PDF viewer stretches the canvas at once and draws it sharp 150 ms after the last step into a new canvas (the old one stays until the new is done); before, each step blanked the page. Image zoom is CSS, fine; code, text, epub and video ignore zoom.
