@@ -9,6 +9,8 @@ Read this first in every session. It says which step we are on, what to do next 
 
 ## How to work a step
 
+**Review rule:** after every 3 steps, run `ponytail-review` and `/code-review` on the diff since the last review and fix the findings. Steps 2-4 are reviewed. Steps 5-7 are next, after Step 7.
+
 1. Read that step's "Task N" section in the plan.
 2. Write the failing test first and run it to watch it fail.
 3. Implement the smallest thing that passes (`ponytail`). For any UI, also use `impeccable` and `ui-ux-pro-max`.
