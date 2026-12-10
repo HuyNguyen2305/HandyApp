@@ -54,15 +54,18 @@ export function createGestureEngine() {
           const move = MOVES[shape];
           if (move) {
             if (!s.running && Math.max(ax, ay) >= MOVE_DIST && Math.max(ax, ay) >= AXIS_RATIO * Math.min(ax, ay)) fire(move(ax >= ay ? (dx > 0 ? 'right' : 'left') : dy < 0 ? 'up' : 'down'));
+          } else if (shape === 'fist') {
+            if (s.running) { if (wrist.x !== s.last.x || wrist.y !== s.last.y) events.push({ type: 'drag', dx: wrist.x - s.last.x, dy: wrist.y - s.last.y }); }
+            else if (Math.hypot(dx, dy) >= DRAG_START) fire({ type: 'drag', dx, dy }); // the whole way from the lock, so nothing is lost
+          } else if (h.shape !== shape) {
+            // No label this frame: a moving hand (point, V, fist) keeps going through blur, but a held shape is not moving, so a
+            // missing label is more likely the hand letting go: a held zoom or volume waits for its shape.
           } else if (shape === 'pinch' || shape === 'three') {
             fire({ type: 'zoom', factor: Math.exp((shape === 'three' ? 1 : -1) * Math.log(ZOOM_RATE) * dt) });
           } else if (shape === 'thumbUp' || shape === 'thumbDown') {
             if (!s.running || t >= s.next - 1e-9) { s.next = (s.running ? s.next : t) + VOLUME_EVERY_S; fire({ type: 'volume', delta: shape === 'thumbUp' ? VOLUME_STEP : -VOLUME_STEP }); }
           } else if (shape === 'l') {
             if (!s.running) fire({ type: 'playpause' });
-          } else if (shape === 'fist') {
-            if (s.running) { if (wrist.x !== s.last.x || wrist.y !== s.last.y) events.push({ type: 'drag', dx: wrist.x - s.last.x, dy: wrist.y - s.last.y }); }
-            else if (Math.hypot(dx, dy) >= DRAG_START) fire({ type: 'drag', dx, dy }); // the whole way from the lock, so nothing is lost
           }
         }
         s.last = wrist;

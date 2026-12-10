@@ -90,6 +90,14 @@ describe('held gestures', () => {
     }
     expect(only(ev, 'zoom')).toEqual([]);
   });
+  it('letting go of a pinch through frames with no shape stops the zoom at once: the blur grace is for moving hands', () => {
+    const ev: GestureEvent[] = [], e = engine();
+    for (let ms = 0; ms <= 1500; ms += 1000 / 30) {
+      const out = e.update(frame(ms, [{ shape: ms < 1000 ? 'pinch' : ms < 1250 ? 'none' : 'palm' }]));
+      if (ms >= 1000) ev.push(...out);
+    }
+    expect(only(ev, 'zoom')).toEqual([]);
+  });
   it('thumbs up held: volume up at the lock, then every 0.5 s; thumbs down: volume down', () => {
     expect(play(engine(), () => [{ shape: 'thumbUp' }], 1350)).toEqual(Array(3).fill({ type: 'volume', delta: 0.05 }));
     expect(play(engine(), () => [{ shape: 'thumbDown' }], 400)).toEqual([{ type: 'volume', delta: -0.05 }]);
