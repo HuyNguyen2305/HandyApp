@@ -43,6 +43,7 @@ export function App() {
   }, [notice]);
 
   const [handle, setHandle] = useState<ViewerHandle | null>(null);
+  if (import.meta.env.MODE === 'e2e') (window as unknown as { __handle: ViewerHandle | null }).__handle = handle; // test hook; absent from production builds
   useEffect(() => handle?.onChange(() => tick((n) => n + 1)), [handle]);
   useEffect(() => onFullscreenChange(setFs), []);
 

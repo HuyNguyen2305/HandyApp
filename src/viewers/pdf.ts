@@ -11,8 +11,7 @@ export const pdf: Viewer = {
     const loading = getDocument({ data: new Uint8Array(await (item.source as File).arrayBuffer()) });
     const doc = await loading.promise;
     const canvas = document.createElement('canvas');
-    canvas.style.cssText = 'max-width:100%;max-height:100%;object-fit:contain';
-    el.replaceChildren(canvas);
+        el.replaceChildren(canvas);
     const subs = new Set<() => void>();
     let index = 0, zoom = 1, task: RenderTask | null = null, dead = false, token = 0;
 

@@ -1,4 +1,5 @@
 import type { Viewer } from './contract';
+import { readText } from './read-text';
 
 // Markdown shows as plain text. shortcut: no markdown rendering, upgrade if people ask for it.
 export const text: Viewer = {
@@ -8,7 +9,7 @@ export const text: Viewer = {
     box.style.cssText = 'width:100%;height:100%;overflow:auto';
     const pre = document.createElement('pre');
     pre.style.cssText = 'margin:0 auto;padding:32px;max-width:80ch;white-space:pre-wrap;overflow-wrap:anywhere;font:16px/1.7 var(--font-ui);color:var(--text-2)';
-    pre.textContent = await (item.source as File).text();
+    pre.textContent = await readText(item.source as File);
     box.append(pre);
     el.replaceChildren(box);
     const page = () => box.clientHeight || 1; // 0 while hidden

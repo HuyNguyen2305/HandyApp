@@ -239,3 +239,32 @@ test('epub: a chapter that cannot be read leaves the position unchanged', async 
   await expect(footer).toContainText('1 / 2');
   await expect(page.frameLocator('[data-testid="viewer-host"] iframe').locator('h1')).toHaveText('Only Chapter');
 });
+
+const zoom = (page: import('@playwright/test').Page, f: number) => page.evaluate((x) => (window as any).__handle.zoom(x), f);
+
+test('pdf: zooming in makes the page bigger than the pane', async ({ page }) => {
+  await open(page, 'sample.pdf');
+  const canvas = page.locator('[data-testid="viewer-host"] canvas');
+  const width = () => canvas.evaluate((c: HTMLCanvasElement) => c.getBoundingClientRect().width);
+  await expect(canvas).toHaveCount(1);
+  const before = await width();
+  await zoom(page, 2);
+  await expect.poll(width).toBeGreaterThan(before * 1.8);
+});
+
+test('image: zooming in grows the picture and its left edge stays reachable', async ({ page }) => {
+  await open(page, 'sample.png');
+  const img = page.locator('[data-testid="viewer-host"] img');
+  await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+  const before = await img.evaluate((i) => i.getBoundingClientRect().width);
+  await zoom(page, 4);
+  await expect.poll(() => img.evaluate((i) => i.getBoundingClientRect().width)).toBeGreaterThan(before * 3);
+  const left = await img.evaluate((i) => i.getBoundingClientRect().left);
+  expect(left).toBeGreaterThanOrEqual(0);
+});
+
+test('text: a huge file is cut at a limit instead of freezing the tab', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('file-input').setInputFiles({ name: 'huge.log', mimeType: 'text/plain', buffer: Buffer.alloc(6_000_000, 'x\n') });
+  await expect(page.getByTestId('viewer-host')).toContainText('file was cut at 5 MB', { timeout: 15_000 });
+});

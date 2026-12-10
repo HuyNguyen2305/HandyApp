@@ -23,6 +23,8 @@
 }
 
 * { box-sizing: border-box; }
+/* margin:auto centres a child but, unlike flex centring, never hides the part that overflows the top or left */
+[data-slot] > * { margin: auto; }
 html, body, #root { margin: 0; height: 100%; }
 body { background: var(--bg); color: var(--text); font-family: var(--font-ui); }
 button { font-family: inherit; cursor: pointer; color: inherit; }

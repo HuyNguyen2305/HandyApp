@@ -41,7 +41,11 @@ async function youtube(box: HTMLElement, link: VideoLink, blocked: () => void): 
     });
   });
   if (dead) return { time: () => 0, duration: () => 0, seek() {}, listen: () => () => {}, destroy() {} };
-  const poll = setInterval(() => subs.forEach((f) => f()), 500);
+  let seen = '';
+  const poll = setInterval(() => { // tell the page only when the clock or length changed, not every tick
+    const now = `${Math.floor(yt.getCurrentTime?.() ?? 0)}/${Math.floor(yt.getDuration?.() ?? 0)}`;
+    if (now !== seen) { seen = now; subs.forEach((f) => f()); }
+  }, 500);
   return {
     time: () => yt.getCurrentTime?.() ?? 0,
     duration: () => yt.getDuration?.() ?? 0,
