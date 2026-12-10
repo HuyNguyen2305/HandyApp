@@ -1,7 +1,7 @@
 import type { GestureEvent, Recognizer } from './types';
 import type { HandFrame } from '../hands/types';
 import { fistRecognizer } from './fist';
-import { pinchRecognizer } from './pinch';
+import { gripRecognizer } from './grip';
 import { spreadRecognizer, twoFistZoomRecognizer } from './spread';
 import { pointerRecognizer } from './pointer';
 import { swipeRecognizer } from './swipe';
@@ -11,7 +11,7 @@ import { twoFingerScrollRecognizer } from './scroll';
 // Priority order: the first recognizer decides first and can hide a hand from the rest.
 export function defaultRecognizers(): Recognizer[] {
   const pair = { until: -Infinity }; // lets the fist recognizer know a pair of fists just ended
-  return [twoFistZoomRecognizer(pair), thumbRecognizer(), spreadRecognizer(), pinchRecognizer(), fistRecognizer(pair), twoFingerScrollRecognizer(), swipeRecognizer(), pointerRecognizer()];
+  return [twoFistZoomRecognizer(pair), thumbRecognizer(), spreadRecognizer(), gripRecognizer(), fistRecognizer(pair), twoFingerScrollRecognizer(), swipeRecognizer(), pointerRecognizer()];
 }
 
 export function createGestureEngine(recognizers: Recognizer[] = defaultRecognizers()) {

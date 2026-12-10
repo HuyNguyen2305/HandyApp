@@ -1,23 +1,23 @@
-import { pinchRecognizer } from '../../../src/gestures/pinch';
+import { gripRecognizer } from '../../../src/gestures/grip';
 import type { GestureEvent } from '../../../src/gestures/types';
-import { fist, pinch } from '../hands/synthetic';
+import { bloom, fist, pinch } from '../hands/synthetic';
 import { frames, run } from './frames';
 
-// Pinch closed (0) or open (1) at x; the thumb stays out so it counts as a pinch shape.
-const at = (amount: number, x = 0.5) => () => [{ side: 'right' as const, landmarks: pinch(amount, { x, y: 0.6 }) }];
+// The user, 2026-12-10: dragging is a three-finger grip (thumb, index and middle tips together) moved; a two-finger pinch no longer
+// drags (thumb and index closing zoom out). Gripped (0) or open (1) at x.
+const at = (open: number, x = 0.5) => () => [{ side: 'right' as const, landmarks: bloom(open, { x, y: 0.6 }) }];
 const gone = () => [];
 const types = (ev: GestureEvent[]) => ev.map((e) => e.type);
-const setup = () => { const r = pinchRecognizer(), f = frames(); return { r, f, feed: (fr: Parameters<typeof r.update>[0]) => r.update(fr).events }; };
+const setup = () => { const r = gripRecognizer(), f = frames(); return { r, f, feed: (fr: Parameters<typeof r.update>[0]) => r.update(fr).events }; };
 
-describe('pinch recognizer', () => {
-  // The user, 2026-12-10: clicking is a thumbs up now; a pinch only drags, and open and "more options" are gone.
-  it('a pinch that does not move does nothing: no click, open or options, even held 3 s', () => {
+describe('grip recognizer', () => {
+  it('a grip that does not move does nothing, even held 3 s', () => {
     const { f, feed } = setup();
     const ev = [...run(f, 0, 200, at(0), feed), ...run(f, 233, 600, at(1), feed), ...run(f, 633, 4000, at(0), feed), ...run(f, 4033, 4500, at(1), feed)];
     expect(types(ev).filter((t) => t !== 'pointer' && t !== 'pointer-lost')).toEqual([]);
   });
 
-  it('held and moved is a drag: start, moves, end on release, no choose', () => {
+  it('held and moved is a drag: start, moves, end on release', () => {
     const { f, feed } = setup();
     const move = run(f, 0, 600, (t) => at(0, 0.4 + Math.min(0.1, t / 3000))(), feed);
     const drags = move.filter((e) => e.type === 'drag') as Extract<GestureEvent, { type: 'drag' }>[];
@@ -25,8 +25,6 @@ describe('pinch recognizer', () => {
     expect(drags.some((d) => d.phase === 'move' && d.dx > 0.03)).toBe(true);
     const end = run(f, 633, 1500, at(1, 0.5), feed);
     expect(end.filter((e) => e.type === 'drag').map((e) => (e as { phase: string }).phase)).toEqual(['end']);
-    expect(types([...move, ...end])).not.toContain('choose');
-    expect(types([...move, ...end])).not.toContain('options');
   });
 
   it('moving after 2 s of holding still is still a drag', () => {
@@ -47,7 +45,7 @@ describe('pinch recognizer', () => {
     expect(long.filter((e) => e.type === 'drag' && e.phase === 'end')).toHaveLength(1);
   });
 
-  it('keeps the pointer on the pinch point while pinching, and says pointer-lost when it ends', () => {
+  it('keeps the pointer on the grip while gripping, and says pointer-lost when it ends', () => {
     const { f, feed } = setup();
     const down = run(f, 0, 100, at(0, 0.3), feed);
     expect(down.filter((e) => e.type === 'pointer').length).toBeGreaterThan(0);
@@ -55,27 +53,29 @@ describe('pinch recognizer', () => {
     expect(types(end)).toContain('pointer-lost');
   });
 
-  it('keeps pinch positions inside 0..1 at the frame edge', () => {
+  it('keeps grip positions inside 0..1 at the frame edge', () => {
     const { f, feed } = setup();
     const ev = run(f, 0, 1000, at(0, 1.3), feed).filter((e) => 'x' in e) as { x: number }[];
     expect(ev.length).toBeGreaterThan(0);
     expect(Math.max(...ev.map((e) => e.x))).toBeLessThanOrEqual(1);
   });
 
-  it('keeps the two hands apart: one drags while the other only pinches', () => {
+  it('keeps the two hands apart: one drags while the other only grips', () => {
     const { f, feed } = setup();
     const two = (t: number) => [
-      { side: 'right' as const, landmarks: pinch(0, { x: 0.7 + Math.min(0.1, t / 3000), y: 0.6 }) },
-      { side: 'left' as const, landmarks: pinch(t < 300 ? 0 : 1, { x: 0.2, y: 0.6 }) },
+      { side: 'right' as const, landmarks: bloom(0, { x: 0.7 + Math.min(0.1, t / 3000), y: 0.6 }) },
+      { side: 'left' as const, landmarks: bloom(t < 300 ? 0 : 1, { x: 0.2, y: 0.6 }) },
     ];
     const ev = run(f, 0, 1200, two, feed);
     expect(ev.some((e) => e.type === 'drag' && e.hand === 'right' && e.phase === 'start')).toBe(true);
     expect(ev.some((e) => e.type === 'drag' && e.hand === 'left')).toBe(false);
   });
 
-  it('a fist is not a pinch', () => {
-    const { r, f } = setup();
-    const out = r.update(f.at(0, [{ side: 'right', landmarks: fist() }]));
-    expect(out).toEqual({ events: [], owns: [] });
+  // A fist folds the fingertips into the palm; a grip holds them out past the knuckles to meet the thumb.
+  it('a fist is not a grip, and neither is a two-finger pinch, held or moved', () => {
+    for (const make of [(x: number) => fist({ x, y: 0.6 }), (x: number) => pinch(0, { x, y: 0.6 })]) {
+      const { f, feed } = setup();
+      expect(run(f, 0, 600, (t) => [{ side: 'right', landmarks: make(0.4 + Math.min(0.1, t / 3000)) }], feed)).toEqual([]);
+    }
   });
 });

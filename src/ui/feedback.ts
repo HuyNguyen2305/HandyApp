@@ -1,4 +1,4 @@
-import { threeTips } from '../gestures/spread';
+import { grip, threeTips } from '../gestures/grip';
 import { PINCH_ON } from '../gestures/thresholds';
 import type { GestureEvent } from '../gestures/types';
 import type { HandState } from '../hands/types';
@@ -25,6 +25,7 @@ export function poseOf(h: HandState): string {
   const f = h.fingers, up = (n: keyof typeof f) => f[n] === 'extended';
   const fourUp = up('index') && up('middle') && up('ring') && up('pinky');
   const fourDown = !up('index') && !up('middle') && !up('ring') && !up('pinky');
+  if (grip(h)) return 'Grip'; // before the fist: bunched fingers read as curled
   if ((up('thumb') || up('index')) && h.pinch < PINCH_ON) return threeTips(h) ? 'Three fingers' : 'Pinch';
   if (fourUp) return 'Open hand';
   if (fourDown) return up('thumb') ? 'Thumb' : 'Fist';
