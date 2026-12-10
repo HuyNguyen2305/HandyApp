@@ -2,10 +2,11 @@ import type { GestureEvent, Recognizer } from './types';
 import type { HandFrame } from '../hands/types';
 import { pinchRecognizer } from './pinch';
 import { pointerRecognizer } from './pointer';
+import { swipeRecognizer } from './swipe';
 
 // Priority order: the first recognizer decides first and can hide a hand from the rest.
 export function defaultRecognizers(): Recognizer[] {
-  return [pinchRecognizer(), pointerRecognizer()];
+  return [pinchRecognizer(), swipeRecognizer(), pointerRecognizer()];
 }
 
 export function createGestureEngine(recognizers: Recognizer[] = defaultRecognizers()) {

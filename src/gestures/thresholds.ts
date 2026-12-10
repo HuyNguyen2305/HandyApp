@@ -7,3 +7,9 @@ export const DOUBLE_PINCH_S = 0.35; // a second pinch within this after the rele
 export const HOLD_OPTIONS_S = 3; // held still this long makes "options"
 export const DRAG_START = 0.03; // moving this far while pinched makes a drag
 export const LOSS_GRACE_S = 0.15; // a hand may vanish this long without ending a gesture
+
+// Swipe: a fast stroke of an open palm (index to pinky extended).
+export const SWIPE_SPEED = 1.2; // wrist speed, frame widths per second
+export const SWIPE_DISTANCE = 0.2; // travel at that speed before it counts
+export const SETTLE_S = 0.3; // a hand must have been in view this long first, so a hand entering fast is not a swipe
+export const SWIPE_COOLDOWN_S = 0.6; // after a swipe, the return stroke is ignored
