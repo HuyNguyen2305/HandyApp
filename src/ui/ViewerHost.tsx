@@ -12,7 +12,8 @@ export const ViewerHost = forwardRef<HTMLDivElement, Props>(({ item, onHandle },
   useEffect(() => {
     // Each mount gets its own slot, so a late-finishing viewer can only clear its own.
     const slot = document.createElement('div');
-    slot.style.cssText = 'width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:auto';
+    slot.dataset.slot = '';
+    slot.style.cssText = 'width:100%;height:100%;display:flex;overflow:auto';
     inner.current!.appendChild(slot);
     const el = slot;
     let handle: ViewerHandle | null = null;

@@ -9,12 +9,14 @@ Read this first in every session. It says which step we are on, what to do next 
 
 ## How to work a step
 
+**Review rule:** after every 3 steps, run `ponytail-review` and `/code-review` on the diff since the last review and fix the findings. Steps 2-4 are reviewed. Steps 5-7 are next, after Step 7.
+
 1. Read that step's "Task N" section in the plan.
 2. Write the failing test first and run it to watch it fail.
 3. Implement the smallest thing that passes (`ponytail`). For any UI, also use `impeccable` and `ui-ux-pro-max`.
 4. Run `npm run lint`, `npm test` and `npx playwright test`. All must pass.
 5. Run `ponytail-review` on the diff and `ponytail-audit` for dead code and dead files, and fix what they find.
-6. Commit on `phase-1` with the step's commit message.
+6. Commit on the current step branch with the step's commit message. Open a pull request into `main` (one branch per push; see the memory note about criss-cross merges).
 7. Update this file: tick the step, move **Current step** to the next one, and add a dated log line. Put new rules or decisions in `memory.md`.
 
 ## Phase 1: app without gestures (mouse and keyboard). Do the steps in order.
@@ -32,19 +34,19 @@ Read this first in every session. It says which step we are on, what to do next 
 - [x] **Step 4: Viewer contract, registry; PDF, image, video and unsupported viewers.**
   - Files: `src/viewers/{contract,registry,pdf,image,video,unsupported}.ts`.
   - Done-test: in e2e, the PDF reports `1 / 3`, clamps at both ends and renders lazily. `fake.pdf` shows the unsupported card. The video label is `0:00 / 0:02`. `destroy()` revokes object URLs.
-- [ ] **Step 5: Code, markdown/text and EPUB viewers.**
+- [x] **Step 5: Code, markdown/text and EPUB viewers.**
   - Files: `src/viewers/{code,text,epub}.ts`.
   - Done-test: `sample.rs` is highlighted with Shiki, and `next()` jumps between functions with the label `fn 2 / N`. Nothing is `contenteditable`. Text pages by screen height. The EPUB count equals its spine length.
-- [ ] **Step 6: Video links.**
+- [x] **Step 6: Video links.**
   - Files: `src/session/video-link.ts` (`parseVideoLink`), `src/viewers/video-link.ts`, `src/ui/PasteLinkDialog.tsx`.
   - Done-test: these all resolve to the same YouTube id: `youtu.be/ID?t=42` (with `startSeconds: 42`), `watch?v=ID&list=…`, `m.youtube.com` and `/shorts/ID`. A Vimeo URL gives a Vimeo id, a `.mp4` URL is direct, and junk gives `null`. YouTube errors 101/150 show "This video can't be played outside its site" with an "Open on YouTube" link.
-- [ ] **Step 7: Settings panel and profile.**
+- [x] **Step 7: Settings panel and profile.**
   - Files: `src/settings/profile.ts`, `src/ui/SettingsPanel.tsx`.
   - Done-test: the defaults are right. Save→load and export→import round-trip. Importing `{version:2}` or bad JSON throws and leaves the stored profile unchanged. The Desktop/Projector buttons set `aria-pressed`.
 - [ ] **Phase 1 wrap-up.**
   - A full `ponytail-audit`.
   - Connect Cloudflare Pages (build `npm run build`, output `dist`).
-  - Merge `phase-1` into `main`.
+  - Merge the work into `main` through one pull request from the current step branch. `origin/main` has the merge commit of PR #4, so merge `origin/main` into the branch first. `phase-1` is stale and is not used.
 
 ## Learnings (read before Steps 3–4)
 
@@ -77,6 +79,12 @@ Read this first in every session. It says which step we are on, what to do next 
 
 ## Log
 
+- **2026-12-10 (`ponytail-audit`):** all 9 findings fixed. PDF and image zoom work (children centre with `margin:auto`; the PDF canvas has no size cap; the image is resized, not transformed); text and code read at most 5 MB; Shiki loads only the grammars `kinds.ts` can send (dist 13 MB to 6 MB, 328 to 54 files); the Content-Security-Policy lives in `vite.config.ts` (served by preview, emitted as `dist/_headers`, e2e runs under it); e2e builds with `--mode e2e`, which exposes `window.__handle`; dropped `@types/vimeo__player` and `--passWithNoTests`; README written; YouTube polling notifies only on change (no test). 38 unit and 30 e2e tests pass.
+- **2026-12-10 (`/code-review` of Steps 5-7):** 10 findings, 9 fixed. Text viewer reaches a short last page; `t=1m30s` start times; YouTube players are destroyed on embed errors and other errors fall back to the unsupported card; EPUB only moves when the chapter reads, with guards for `%` names and missing manifest ids; camera ids hidden until permission; export revokes its URL late; a slow profile load no longer overrides an earlier change (no test). Not changed: the `code.ts` fallback chain and regex limits (documented shortcut). 38 unit and 27 e2e tests pass.
+- **2026-12-10 (review of Steps 5-7):** `ponytail-review` found 12 issues; all fixed with tests first. EPUB: CSP blocks network, `../` hrefs resolve, stale chapter reads dropped. Code viewer: follows hand scrolling, plain text above 1 MB, top-level arrow functions count. Video links: YouTube start-up timeout (10 s), Vimeo player destroyed on failure. Settings button in the sidebar; keys ignored inside dialogs; the profile DB connection closes after each use. 32 unit and 24 e2e tests pass. `/code-review` not yet run.
+- **2026-12-10 (Step 7):** `settings/profile.ts` (idb, validated import) and `SettingsPanel` (view toggle, camera list loaded when the panel opens, export/import). App loads the profile at start and saves `sidebarOpen` and `view` changes. Settings opens only from the start screen. `view` is stored but changes nothing yet. 31 unit and 16 e2e tests pass.
+- **2026-12-10 (Step 6):** `parseVideoLink`, video-link viewer (YouTube IFrame API, `@vimeo/player`, direct `<video>`; next/prev = ±10 s), `PasteLinkDialog`, sidebar and start-screen entry points on `step-4-viewers`. The YouTube error e2e uses a faked `iframe_api`; real YouTube and Vimeo playback were not tested. `t=1m30s` style start times are not parsed. 24 unit and 15 e2e tests pass. Review after Step 7.
+- **2026-12-10 (Step 5):** code (Shiki, `fn n / N` jumps via keyword scan), text/markdown (paged by screen height, markdown shown as plain text), EPUB (jszip, sandboxed iframe, no book images/CSS) on `step-4-viewers`; fixtures sample.rs, sample.md, sample.epub added; lint, unit and 12 e2e tests pass. ponytail-review not yet run.
 - **2026-12-09 (review fixes):** fixed the 11 review findings on `step-4-viewers`: store sniffs unknown files (so `add` is async), PDF refits on resize/full screen, folder notice, per-mount viewer slot (fixes a switch race), lazy pdf.js, self-hosted fonts, keyboard is Left/Right only, untracked tsbuildinfo and obsidian workspace, dropped two unused deps and Welcome.md. 16 unit and 9 e2e tests pass.
 - **2026-12-09 (Step 4):** contract, registry, PDF (single-page render, pdfjs-dist), image, video, unsupported on `step-4-viewers`; lint, 13 unit and 6 e2e tests pass. Fixtures added: sample.png, sample.mp4, fake.pdf. Not covered by tests: object-URL revoke on destroy, zoom. The PDF chunk is over 500 kB; consider lazy `import()` of the pdf viewer.
 - **2026-12-09 (Step 3):** layout, keyboard, full screen on `step-3-layout`; lint, 10 unit and 2 e2e tests pass. Added `tests/fixtures/sample.pdf` (3 pages).

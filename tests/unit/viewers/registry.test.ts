@@ -2,10 +2,9 @@ import { viewerFor } from '../../../src/viewers/registry';
 
 describe('viewerFor', () => {
   it('returns the viewer registered for a kind', () => {
-    for (const k of ['pdf', 'image', 'video'] as const) expect(viewerFor(k).kinds).toContain(k);
+    for (const k of ['pdf', 'image', 'video', 'code', 'markdown', 'text', 'epub', 'video-link'] as const) expect(viewerFor(k).kinds).toContain(k);
   });
-  it('falls back to the unsupported viewer for kinds with no viewer yet', () => {
-    expect(viewerFor('code').kinds).toContain('unsupported');
+  it('falls back to the unsupported viewer for the unsupported kind', () => {
     expect(viewerFor('unsupported').kinds).toContain('unsupported');
   });
   it('unsupported viewer mounts a card and a one-page handle', async () => {

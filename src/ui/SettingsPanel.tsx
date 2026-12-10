@@ -1,0 +1,55 @@
+import { useEffect, useRef, useState } from 'react';
+import { exportProfile, importProfile, type Profile } from '../settings/profile';
+
+type Props = { profile: Profile; onChange: (p: Profile) => void; onClose: () => void };
+
+export function SettingsPanel({ profile, onChange, onClose }: Props) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { ref.current?.showModal(); }, []);
+  // Only asked for once the panel is open. Camera ids stay empty until permission is granted, so those are skipped.
+  useEffect(() => {
+    navigator.mediaDevices?.enumerateDevices().then((d) => setCameras(d.filter((x) => x.kind === 'videoinput' && x.deviceId))).catch(() => {});
+  }, []);
+
+  const download = async () => {
+    const url = URL.createObjectURL(await exportProfile());
+    const a = Object.assign(document.createElement('a'), { href: url, download: 'hand-remote-profile.json' });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000); // some browsers read the blob after click() returns
+  };
+  const upload = async (f?: File) => {
+    if (!f) return;
+    try { onChange(await importProfile(f)); setError(null); } catch (e) { setError((e as Error).message); }
+  };
+  const seg = (view: Profile['view'], label: string) => (
+    <button className={`btn ${profile.view === view ? 'btn-primary' : 'btn-secondary'}`} aria-pressed={profile.view === view} onClick={() => onChange({ ...profile, view })}>{label}</button>
+  );
+
+  return (
+    <dialog ref={ref} onClose={onClose} aria-label="Settings" style={{ background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border-strong)', borderRadius: 'var(--radius)', padding: 24, width: 440 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <h2 style={{ margin: 0, fontSize: 20 }}>Settings</h2>
+        <div style={{ display: 'flex', gap: 12 }}>{seg('desktop', 'Desktop')}{seg('projector', 'Projector')}</div>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 15 }}>
+          Camera
+          <select value={profile.cameraId ?? ''} onChange={(e) => onChange({ ...profile, cameraId: e.target.value || null })}
+            style={{ height: 'var(--touch)', borderRadius: 'var(--radius)', background: 'var(--bg)', color: 'var(--text)', border: '1px solid var(--border-strong)', padding: '0 12px' }}>
+            <option value="">Default</option>
+            {profile.cameraId && !cameras.some((c) => c.deviceId === profile.cameraId) && <option value={profile.cameraId}>Saved camera</option>}
+            {cameras.map((c, i) => <option key={c.deviceId} value={c.deviceId}>{c.label || `Camera ${i + 1}`}</option>)}
+          </select>
+        </label>
+        <div style={{ display: 'flex', gap: 12 }}>
+          <button className="btn btn-secondary" onClick={download}>Export profile</button>
+          <button className="btn btn-secondary" onClick={() => picker.current?.click()}>Import profile</button>
+          <input ref={picker} type="file" accept="application/json" hidden onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} />
+        </div>
+        {error && <span role="alert" style={{ color: 'var(--muted)', fontSize: 14 }}>{error}</span>}
+        <button className="btn btn-primary" style={{ alignSelf: 'flex-end' }} onClick={onClose}>Done</button>
+      </div>
+    </dialog>
+  );
+}
