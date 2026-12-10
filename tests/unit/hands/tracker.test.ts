@@ -1,0 +1,122 @@
+import { createTracker, type TrackerDeps, type TrackerStatus } from '../../../src/hands/tracker';
+import { openPalm } from './synthetic';
+
+class FakeTrack {
+  readyState = 'live';
+  private ended: (() => void)[] = [];
+  stop() { this.readyState = 'ended'; }
+  addEventListener(_: string, fn: () => void) { this.ended.push(fn); }
+  end() { this.readyState = 'ended'; this.ended.forEach((f) => f()); }
+}
+class FakeWorker {
+  posted: { type: string }[] = [];
+  terminated = false;
+  onmessage: ((e: { data: unknown }) => void) | null = null;
+  onerror: ((e: { message: string }) => void) | null = null;
+  constructor(private onInit: (w: FakeWorker) => void) {}
+  postMessage(m: { type: string }) { this.posted.push(m); if (m.type === 'init') queueMicrotask(() => this.onInit(this)); }
+  terminate() { this.terminated = true; }
+  emit(data: unknown) { this.onmessage?.({ data }); }
+}
+
+function setup(opts: { media?: () => Promise<unknown>; init?: (w: FakeWorker) => void } = {}) {
+  const tracks: FakeTrack[] = [];
+  const workers: FakeWorker[] = [];
+  let frameCb: (() => void) | null = null;
+  const media = vi.fn(opts.media ?? (async () => { const t = new FakeTrack(); tracks.push(t); return { getTracks: () => [t], getVideoTracks: () => [t] }; }));
+  const deps = {
+    getUserMedia: media,
+    createWorker: () => { const w = new FakeWorker(opts.init ?? ((x) => x.emit({ type: 'ready' }))); workers.push(w); return w; },
+    createVideo: () => ({ srcObject: null, videoWidth: 640, videoHeight: 480, play: async () => {}, requestVideoFrameCallback: (cb: () => void) => { frameCb = cb; return 1; }, cancelVideoFrameCallback: () => { frameCb = null; } }),
+    grab: async () => ({ close() {} }) as ImageBitmap,
+    now: () => 0,
+  } as unknown as TrackerDeps;
+  const tracker = createTracker(deps);
+  const statuses: TrackerStatus[] = [];
+  tracker.onStatus((s) => statuses.push(s));
+  const tick = async () => { const cb = frameCb; frameCb = null; cb?.(); await new Promise((r) => setTimeout(r, 0)); };
+  return { tracker, media, tracks, workers, statuses, tick };
+}
+const frames = (w: FakeWorker) => w.posted.filter((m) => m.type === 'frame').length;
+const opts = { deviceId: null, reach: 0.75 };
+
+describe('tracker', () => {
+  it('start twice quickly opens one stream and one worker', async () => {
+    const { tracker, media, workers } = setup();
+    await Promise.all([tracker.start(opts), tracker.start(opts)]);
+    expect(media).toHaveBeenCalledTimes(1);
+    expect(workers).toHaveLength(1);
+  });
+  it('stop ends every track and a later start works', async () => {
+    const { tracker, tracks, workers, statuses } = setup();
+    await tracker.start(opts);
+    tracker.stop(); tracker.stop();
+    expect(tracks.every((t) => t.readyState === 'ended')).toBe(true);
+    expect(workers[0].terminated).toBe(true);
+    await tracker.start(opts);
+    expect(statuses.at(-1)).toBe('running');
+    expect(tracks).toHaveLength(2);
+  });
+  it('stopping while the camera is still starting leaves no live track', async () => {
+    let release!: (s: unknown) => void;
+    const track = new FakeTrack();
+    const { tracker } = setup({ media: () => new Promise((r) => { release = r; }) });
+    const started = tracker.start(opts);
+    tracker.stop();
+    release({ getTracks: () => [track], getVideoTracks: () => [track] });
+    await started;
+    expect(track.readyState).toBe('ended');
+  });
+  it('permission denied sets denied and does not throw; no camera sets no-camera', async () => {
+    const denied = setup({ media: async () => { throw new DOMException('no', 'NotAllowedError'); } });
+    await expect(denied.tracker.start(opts)).resolves.toBeUndefined();
+    expect(denied.statuses.at(-1)).toBe('denied');
+    const none = setup({ media: async () => { throw new DOMException('none', 'NotFoundError'); } });
+    await none.tracker.start(opts);
+    expect(none.statuses.at(-1)).toBe('no-camera');
+  });
+  it('a worker that fails to start sets error, stops the camera and does not retry', async () => {
+    const { tracker, media, workers, tracks, statuses } = setup({ init: (w) => w.emit({ type: 'error', message: 'model failed' }) });
+    await tracker.start(opts);
+    expect(statuses.at(-1)).toBe('error');
+    expect(tracks.every((t) => t.readyState === 'ended')).toBe(true);
+    expect(media).toHaveBeenCalledTimes(1);
+    expect(workers).toHaveLength(1);
+  });
+  it('sends one frame at a time and turns the worker reply into a HandFrame', async () => {
+    const { tracker, workers, tick } = setup();
+    const got: unknown[] = [];
+    tracker.onFrame((f) => got.push(f));
+    await tracker.start(opts);
+    await tick(); await tick();
+    expect(frames(workers[0])).toBe(1); // the second tick waits for the reply
+    workers[0].emit({ type: 'hands', time: 0, hands: [{ label: 'Left', score: 0.9, landmarks: openPalm() }] });
+    expect(got).toHaveLength(1);
+    expect((got[0] as { hands: unknown[] }).hands).toHaveLength(1);
+    await tick();
+    expect(frames(workers[0])).toBe(2);
+  });
+  it('pauses while the tab is hidden and resumes when it is visible', async () => {
+    const { tracker, workers, tick } = setup();
+    await tracker.start(opts);
+    await tick();
+    workers[0].emit({ type: 'hands', time: 0, hands: [] });
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await tick();
+    expect(frames(workers[0])).toBe(1);
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await tick();
+    expect(frames(workers[0])).toBe(2);
+    hidden.mockRestore();
+    tracker.stop();
+  });
+  it('a camera that is unplugged sets error and stops everything', async () => {
+    const { tracker, tracks, workers, statuses } = setup();
+    await tracker.start(opts);
+    tracks[0].end();
+    expect(statuses.at(-1)).toBe('error');
+    expect(workers[0].terminated).toBe(true);
+  });
+});
