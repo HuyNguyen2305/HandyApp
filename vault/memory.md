@@ -115,3 +115,13 @@ Key types:
 - **Camera lifecycle:** opening Settings starts the camera, closing it stops every track. `start()` after `stop()` begins a fresh run; the hidden tab sends no frames.
 - **Test hook:** e2e builds use `--mode e2e` and expose `window.__handle`. Hand tests need Chrome's fake camera flags (see `playwright.config.ts`); clip tests run only when the `.mjpeg` files exist.
 - Thresholds are plain geometry and untuned on real hands; retune on recorded frames.
+
+## Gesture control (built 2026-12-10)
+
+- **Flow:** tracker frames -> `createGestureEngine()` (recognizers in priority order; a recognizer that owns a hand hides it from the ones after it) -> `GestureEvent`s -> `createDispatcher()` (`src/ui/dispatch.ts`) -> `ViewerHandle` / UI. Order: two-fist zoom, thumb, pinch, fist, two-finger spread, two-finger scroll, swipe, pointer. All numbers are in `src/gestures/thresholds.ts` (times in seconds; `frame.time` is milliseconds).
+- **Shared pose, shared rules:** two-finger zoom and scroll use the same pose (index + middle out); zoom owns the hand only while the gap changes by more than 0.1 palm widths. A fist that just closed from a palm (0.5 s) or was let go of by a pair is "disarmed": it neither pans nor plays/pauses until it has moved 0.03.
+- **ViewerHandle additions (all optional):** `scroll(dy)`, `pan(dx, dy)` (content follows the hand), `volume(delta)`, `playPause()`. A viewer without one ignores the gesture.
+- **Full screen:** a hand gesture is not a click, so the browser may refuse `requestFullscreen`. The app then fills the window itself (`appFull`: sidebar and footer hidden, Esc leaves). F11 gives true full screen.
+- **Camera:** `Profile.gestures` (default false). On = the camera runs for the whole session; the Settings preview does not stop it. Turning it off with Settings open keeps the preview until Settings closes.
+- **Test hooks (e2e build only):** `window.__handle` (viewer) and `window.__dispatch(event)` (the dispatcher).
+- **Rulings made while building** (see git log and the ledger notes in `vault/gestures.md`): pointer ignores the thumb; pinch needs thumb or index extended; choose = click, open = click + dblclick, options = `contextmenu` event; confirm presses what was pointed at in the last 3 s, else the open dialog's main button.

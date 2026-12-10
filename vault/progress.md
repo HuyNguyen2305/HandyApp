@@ -2,15 +2,16 @@
 
 Read this first in every session. It says which step we are on, what to do next and what comes after. The full detail of each step (files, interfaces, test cases) is in `docs/superpowers/plans/2026-12-09-hand-remote-app-plan.md` under "Task N". For rules see [[CLAUDE]], and for business logic see [[memory]].
 
-## ▶ Current step: Phase 2, steps 1-3 built (hand tracking foundation); waiting for real hand clips and your gesture list
+## ▶ Current step: Phase 2 step 5 built (gesture control); waiting for your real-hand captures and a try-out
 
-- Built on branch `phase-2-plan` (not merged): `src/hands/` (worker, tracker, hand model, describer), the debug view in Settings, and a per-mode `reach` setting. Plan: `docs/superpowers/plans/2026-12-10-hand-tracking-foundation-plan.md`. Design: `docs/superpowers/specs/2026-12-10-hand-tracking-foundation-design.md`.
-- **Confirmed by the user (2026-12-10):** the debug view works with real hands on their laptop webcam.
-- Checked by hand in Chrome with the real webcam: the camera starts when Settings opens, stops when it closes, and the view shows the preview and "No hands". Hands found by the worker earlier (21 landmarks, Left/Right).
-- **Still to do for the foundation:** record the clips `tests/fixtures/hands/open-right-hand.mjpeg` and `two-hands-spreading.mjpeg` (the `hand-open` and `hands-two` e2e projects switch on when they exist), and replay fixtures from "Copy frame JSON" for fist, point and pinch. Tune finger thresholds and smoothing on them.
-- **Phase 2 step 4 (yours):** list the gestures you want as app functions. Step 5 then connects them (adds `pan`/scroll to `ViewerHandle`).
-- Review rule: Phase 2 steps 1-3 are reviewed (ponytail-review rule + `/code-review`). Deferred minors are listed in the log below.
-- Open: connect Cloudflare Pages (optional).
+- Built on branch `phase-2-plan` (not merged, not pushed). Foundation plan: `docs/superpowers/plans/2026-12-10-hand-tracking-foundation-plan.md`. Gesture plan: `docs/superpowers/plans/2026-12-10-gesture-control-plan.md`; design `docs/superpowers/specs/2026-12-10-gesture-control-design.md`; the user's list is `vault/gestures.md`.
+- **What works (tested with synthetic hands and, for the app wiring, with events sent to the dispatcher in a real browser):** pointer and highlight, choose / open / options, drag-to-scrub, swipes (left = previous, right = next, up/down = scroll), two-finger scroll of the file bar, two-finger spread zoom, two-fist zoom, fist drag pans, fist held 2 s plays/pauses, fist<->palm toggles full screen (falls back to a window-filling mode when the browser refuses), thumb up confirm, thumb hold volume, thumb up + swipe right toggles the file bar.
+- **Gestures are off by default:** tick "Control with hand gestures" in Settings; that turns the camera on.
+- **NOT yet verified with real hands:** every threshold in `src/gestures/thresholds.ts` is a first guess. Next: the user tries each gesture and sends "Copy frame JSON" captures (fist, point, pinch, thumb up, open palm) saved as `tests/fixtures/hands/<name>.json`; `tests/unit/gestures/replay.test.ts` then checks them (it skips what is missing). Check especially that a real fist is not read as a pinch (`pinchShape` in `pinch.ts`).
+- **Open questions for the user:** (1) what should "more options" (hold pinch) show? Today it only sends a `contextmenu` event, nothing shows. (2) choose and open both click today; what should open do differently? (3) swipe direction: left = previous, right = next, as listed; flip in `dispatch.ts` if it feels backwards. (4) Camera status for gestures shows only as a notice when it fails.
+- Review rule: Phase 2 step 5 groups (tasks 1-3, 4-6, 7-9) are reviewed; the final whole-branch review is next.
+- Untested without a network: YouTube and Vimeo play/pause and volume. Deferred minors are in the log below.
+- Open: connect Cloudflare Pages (optional); merge `phase-2-plan` (the user decides).
 
 ## How to work a step
 
