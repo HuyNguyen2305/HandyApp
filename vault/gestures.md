@@ -52,4 +52,4 @@ Values are first guesses, to be tuned on real captures.
 **Rules across gestures (2026-12-10, from the user's tries):**
 - **1 s pause:** after a finished gesture (swipe, select, open, more options, full screen, play/pause, confirm, file bar) other finished gestures are ignored for 1 s, so the end of one motion is not the next. Moving things (pointer, drag, pan, zoom, scroll, volume) are never held back.
 - **The hand relaxing is not a gesture:** after a zoom or a full-screen change, the opposite motion by the same hand is ignored until the hand changes shape or leaves the camera. To zoom the other way, or leave full screen right after entering, lower the hand first (or press Esc). Swipes are covered by the pause and one-swipe-per-stroke instead.
-- **Feedback:** while gestures are on, the top right shows the hand shapes the camera sees (or "No hand in view"), and the top centre names each recognised gesture for 1.2 s.
+- **Feedback:** while gestures are on, the top centre shows the hand shapes the camera sees (or "No hand in view"), and just below it names each recognised gesture for 1.2 s.

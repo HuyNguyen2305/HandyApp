@@ -29,3 +29,16 @@ it('draws inside an open dialog, because a modal dialog covers everything outsid
   act(() => root.unmount());
   dlg!.remove();
 });
+
+// Found 2026-12-10: after Settings closed, the overlay stayed in the removed dialog until the hand moved, so "No hand in view" vanished.
+it('moves out of a dialog when it closes, and into one when it opens, without waiting for the hand to move', async () => {
+  const { host, dlg, root } = await show(true);
+  await act(async () => { dlg!.remove(); await new Promise((r) => setTimeout(r, 0)); });
+  expect(host.querySelector('[data-testid="gesture-dot"]')).not.toBeNull();
+  const again = document.createElement('dialog');
+  document.body.append(again);
+  await act(async () => { again.setAttribute('open', ''); await new Promise((r) => setTimeout(r, 0)); });
+  expect(again.querySelector('[data-testid="gesture-dot"]')).not.toBeNull();
+  act(() => root.unmount());
+  again.remove();
+});

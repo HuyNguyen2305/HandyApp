@@ -5,8 +5,8 @@ type Props = { pointer: { x: number; y: number; hand?: Side } | null; highlight:
 const pill = { position: 'absolute', padding: '6px 12px', borderRadius: 'var(--radius)', background: 'var(--surface-2)', border: '1px solid var(--border-strong)', color: 'var(--text)' } as const;
 const handColour = (hand?: Side) => (hand === 'right' ? 'var(--hand-right)' : 'var(--hand-left)');
 
-// Never takes clicks. The dot shows where the finger points and the ring which target it is over; the hand shapes seen (top right)
-// and the name of the gesture just recognised (top centre) let the person know the camera sees them and what it understood.
+// Never takes clicks. The dot shows where the finger points and the ring which target it is over; the hand shapes seen
+// and the name of the gesture just recognised (just below it), both at the top centre, clear of the corner buttons, let the person know the camera sees them and what it understood.
 export function GestureLayer({ pointer, highlight, poses = null, label = null }: Props) {
   return (
     <>
@@ -24,7 +24,7 @@ export function GestureLayer({ pointer, highlight, poses = null, label = null }:
         />
       )}
       {poses && (
-        <div data-testid="gesture-hands" style={{ ...pill, top: 16, right: 16, display: 'flex', gap: 12, fontSize: 'var(--fs-small)', color: 'var(--text-2)' }}>
+        <div data-testid="gesture-hands" style={{ ...pill, top: 16, left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: 12, fontSize: 'var(--fs-small)', color: 'var(--text-2)' }}>
           {poses.length ? poses.map((p) => (
             <span key={p.hand} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <span style={{ width: 8, height: 8, borderRadius: '50%', background: handColour(p.hand) }} />{p.name}
@@ -33,7 +33,7 @@ export function GestureLayer({ pointer, highlight, poses = null, label = null }:
         </div>
       )}
     </div>
-    {poses && <div role="status" style={{ position: 'fixed', top: 16, left: 0, right: 0, display: 'flex', justifyContent: 'center', pointerEvents: 'none', zIndex: 'var(--z-gesture)' }}>
+    {poses && <div role="status" style={{ position: 'fixed', top: 60, left: 0, right: 0, display: 'flex', justifyContent: 'center', pointerEvents: 'none', zIndex: 'var(--z-gesture)' }}>
       {label && <span style={{ ...pill, position: 'static', fontSize: 'var(--fs-gesture)', fontWeight: 600 }}>{label}</span>}
     </div>}
     </>
